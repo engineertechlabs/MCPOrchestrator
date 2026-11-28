@@ -1,0 +1,256 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
+
+import httpx
+import uvicorn
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = int(os.environ.get("MCPORCH_PORT") or os.environ.get("DEVPILOT_PORT") or "18421")
+SERVICE_NAME = "mcporchestrator"
+LAUNCHD_LABEL = "com.mcporchestrator.server"
+WINDOWS_TASK_NAME = "MCPOrchestratorServer"
+
+
+def render_systemd_unit(
+    python_exec: str,
+    workdir: Path,
+    port: int,
+    token: str = "",
+) -> str:
+    env_lines = [f"Environment=DEVPILOT_PORT={port}"]
+    if token:
+        env_lines.append(f"Environment=DEVPILOT_API_TOKEN={token}")
+    env_block = "\n".join(env_lines)
+    exec_cmd = f"{shlex.quote(python_exec)} -m backend.cli start --port {port}"
+    return (
+        "[Unit]\n"
+        "Description=MCPOrchestrator Local Server\n"
+        "After=network.target\n\n"
+        "[Service]\n"
+        "Type=simple\n"
+        f"WorkingDirectory={workdir}\n"
+        f"{env_block}\n"
+        f"ExecStart={exec_cmd}\n"
+        "Restart=on-failure\n"
+        "RestartSec=3\n\n"
+        "[Install]\n"
+        "WantedBy=default.target\n"
+    )
+
+
+def render_launchd_plist(
+    python_exec: str,
+    workdir: Path,
+    port: int,
+    token: str = "",
+    log_dir: Path | None = None,
+) -> str:
+    logs = log_dir or (Path.home() / "Library" / "Logs" / "DevPilot")
+    env_entries = [
+        f"    <key>DEVPILOT_PORT</key>\n    <string>{port}</string>"
+    ]
+    if token:
+        env_entries.append(
+            f"    <key>DEVPILOT_API_TOKEN</key>\n    <string>{xml_escape(token)}</string>"
+        )
+    env_xml = "\n".join(env_entries)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+        '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        '<plist version="1.0">\n'
+        "<dict>\n"
+        f"  <key>Label</key>\n  <string>{LAUNCHD_LABEL}</string>\n"
+        "  <key>ProgramArguments</key>\n"
+        "  <array>\n"
+        f"    <string>{xml_escape(python_exec)}</string>\n"
+        "    <string>-m</string>\n"
+        "    <string>backend.cli</string>\n"
+        "    <string>start</string>\n"
+        "    <string>--port</string>\n"
+        f"    <string>{port}</string>\n"
+        "  </array>\n"
+        f"  <key>WorkingDirectory</key>\n  <string>{xml_escape(str(workdir))}</string>\n"
+        "  <key>EnvironmentVariables</key>\n"
+        "  <dict>\n"
+        f"{env_xml}\n"
+        "  </dict>\n"
+        "  <key>RunAtLoad</key>\n  <true/>\n"
+        "  <key>KeepAlive</key>\n  <true/>\n"
+        f"  <key>StandardOutPath</key>\n  <string>{xml_escape(str(logs / 'devpilot.out.log'))}</string>\n"
+        f"  <key>StandardErrorPath</key>\n  <string>{xml_escape(str(logs / 'devpilot.err.log'))}</string>\n"
+        "</dict>\n"
+        "</plist>\n"
+    )
+
+
+def windows_pythonw(python_exec: str) -> str:
+    exe = Path(python_exec)
+    pythonw = exe.with_name("pythonw.exe")
+    return str(pythonw) if pythonw.exists() else python_exec
+
+
+def render_windows_task_cmd(python_exec: str, workdir: Path, port: int) -> str:
+    py = windows_pythonw(python_exec)
+    return f'cmd /c cd /d "{workdir}" && "{py}" -m backend.cli start --port {port}'
+
+
+def cmd_start(args: argparse.Namespace) -> int:
+    os.environ["DEVPILOT_PORT"] = str(args.port)
+    uvicorn.run(
+        "backend.app:app",
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+    )
+    return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    url = args.url.rstrip("/")
+    try:
+        res = httpx.get(f"{url}/health", timeout=5)
+        print(json.dumps(res.json(), indent=2))
+        return 0 if res.is_success else 1
+    except Exception as exc:
+        print(f"DevPilot backend unreachable at {url}: {exc}", file=sys.stderr)
+        return 1
+
+
+def cmd_install_service(args: argparse.Namespace) -> int:
+    system = platform.system()
+    port = args.port
+    token = args.token or os.environ.get("DEVPILOT_API_TOKEN", "").strip()
+    py = sys.executable
+
+    if system == "Linux":
+        unit_path = Path.home() / ".config" / "systemd" / "user" / f"{SERVICE_NAME}.service"
+        content = render_systemd_unit(py, PROJECT_ROOT, port, token)
+        if args.dry_run:
+            print(f"# Target: {unit_path}\n{content}")
+            return 0
+        unit_path.parent.mkdir(parents=True, exist_ok=True)
+        unit_path.write_text(content, encoding="utf-8")
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
+        subprocess.run(["systemctl", "--user", "enable", "--now", f"{SERVICE_NAME}.service"], check=True)
+        print(f"Installed and started systemd user service: {unit_path}")
+        return 0
+
+    if system == "Darwin":
+        plist_path = Path.home() / "Library" / "LaunchAgents" / f"{LAUNCHD_LABEL}.plist"
+        log_dir = Path.home() / "Library" / "Logs" / "DevPilot"
+        content = render_launchd_plist(py, PROJECT_ROOT, port, token, log_dir)
+        if args.dry_run:
+            print(f"# Target: {plist_path}\n{content}")
+            return 0
+        plist_path.parent.mkdir(parents=True, exist_ok=True)
+        log_dir.mkdir(parents=True, exist_ok=True)
+        plist_path.write_text(content, encoding="utf-8")
+        uid = str(os.getuid())
+        subprocess.run(["launchctl", "bootout", f"gui/{uid}", str(plist_path)], check=False)
+        subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(plist_path)], check=True)
+        print(f"Installed and started launchd user agent: {plist_path}")
+        return 0
+
+    if system == "Windows":
+        task_cmd = render_windows_task_cmd(py, PROJECT_ROOT, port)
+        if args.dry_run:
+            print(f"# Scheduled Task {WINDOWS_TASK_NAME}: {task_cmd}")
+            return 0
+        subprocess.run(
+            ["schtasks", "/Create", "/F", "/SC", "ONLOGON", "/TN", WINDOWS_TASK_NAME, "/TR", task_cmd],
+            check=True,
+        )
+        subprocess.run(["schtasks", "/Run", "/TN", WINDOWS_TASK_NAME], check=True)
+        print(f"Installed and started Windows Scheduled Task: {WINDOWS_TASK_NAME}")
+        return 0
+
+    print(f"Unsupported OS for service installation: {system}", file=sys.stderr)
+    return 1
+
+
+def cmd_uninstall_service(args: argparse.Namespace) -> int:
+    system = platform.system()
+
+    if system == "Linux":
+        unit_path = Path.home() / ".config" / "systemd" / "user" / f"{SERVICE_NAME}.service"
+        if args.dry_run:
+            print(f"# Would disable and remove {unit_path}")
+            return 0
+        subprocess.run(["systemctl", "--user", "disable", "--now", f"{SERVICE_NAME}.service"], check=False)
+        if unit_path.exists():
+            unit_path.unlink()
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
+        print(f"Removed systemd user service: {unit_path}")
+        return 0
+
+    if system == "Darwin":
+        plist_path = Path.home() / "Library" / "LaunchAgents" / f"{LAUNCHD_LABEL}.plist"
+        if args.dry_run:
+            print(f"# Would bootout and remove {plist_path}")
+            return 0
+        uid = str(os.getuid())
+        subprocess.run(["launchctl", "bootout", f"gui/{uid}", str(plist_path)], check=False)
+        if plist_path.exists():
+            plist_path.unlink()
+        print(f"Removed launchd user agent: {plist_path}")
+        return 0
+
+    if system == "Windows":
+        if args.dry_run:
+            print(f"# Would end and delete Windows Scheduled Task {WINDOWS_TASK_NAME}")
+            return 0
+        subprocess.run(["schtasks", "/End", "/TN", WINDOWS_TASK_NAME], check=False)
+        subprocess.run(["schtasks", "/Delete", "/F", "/TN", WINDOWS_TASK_NAME], check=False)
+        print(f"Removed Windows Scheduled Task: {WINDOWS_TASK_NAME}")
+        return 0
+
+    print(f"Unsupported OS for service removal: {system}", file=sys.stderr)
+    return 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="mcporchestrator", description="MCPOrchestrator local server CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_start = sub.add_parser("start", help="Start the DevPilot FastAPI server")
+    p_start.add_argument("--host", default=DEFAULT_HOST)
+    p_start.add_argument("--port", type=int, default=DEFAULT_PORT)
+    p_start.add_argument("--reload", action="store_true")
+    p_start.set_defaults(func=cmd_start)
+
+    p_status = sub.add_parser("status", help="Check DevPilot backend health")
+    p_status.add_argument("--url", default=f"http://{DEFAULT_HOST}:{DEFAULT_PORT}")
+    p_status.set_defaults(func=cmd_status)
+
+    p_inst = sub.add_parser("install-service", help="Install DevPilot as a user-level OS background service")
+    p_inst.add_argument("--port", type=int, default=DEFAULT_PORT)
+    p_inst.add_argument("--token", default="")
+    p_inst.add_argument("--dry-run", action="store_true")
+    p_inst.set_defaults(func=cmd_install_service)
+
+    p_uninst = sub.add_parser("uninstall-service", help="Remove the DevPilot user-level OS background service")
+    p_uninst.add_argument("--dry-run", action="store_true")
+    p_uninst.set_defaults(func=cmd_uninstall_service)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

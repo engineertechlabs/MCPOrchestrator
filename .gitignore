@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+node_modules/
+.pytest_cache/
+.DS_Store
+backend/*.sqlite3*
+*.bak
+tmp/

@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "MCPOrchestrator ChatGPT Bridge",
+  "version": "1.0.0",
+  "description": "Bridges the MCPOrchestrator local server with a ChatGPT conversation.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "devpilot-bridge@local.dev",
+      "strict_min_version": "109.0"
+    }
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "MCPOrchestrator Bridge"
+  },
+  "background": {
+    "scripts": [
+      "coordinator.js",
+      "background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "bridge_utils.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

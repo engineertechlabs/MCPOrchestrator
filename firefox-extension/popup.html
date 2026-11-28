@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MCPOrchestrator Bridge</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 14px;
+      width: 310px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      font-size: 13px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #1f2937;
+      color: #93c5fd;
+    }
+    .badge.ok {
+      background: rgba(52, 211, 153, 0.16);
+      color: #34d399;
+    }
+    .badge.err {
+      background: rgba(248, 113, 113, 0.16);
+      color: #f87171;
+    }
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      color: #8b949e;
+    }
+    .row strong {
+      color: #e6edf3;
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      color: #8b949e;
+      margin-bottom: 4px;
+    }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #30363d;
+      background: #0d1117;
+      color: #e6edf3;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      flex: 1;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    #saveBtn {
+      background: #38bdf8;
+      color: #06131f;
+    }
+    #pauseBtn {
+      background: #21262d;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+    }
+    #msg {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #34d399;
+      min-height: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h1>
+    MCPOrchestrator Bridge
+    <span id="healthBadge" class="badge">Checking...</span>
+  </h1>
+
+  <div class="card">
+    <div class="row"><span>Extension</span><strong id="versionVal">-</strong></div>
+    <div class="row"><span>Active Tab Lock</span><strong id="lockVal">Idle</strong></div>
+    <div class="row"><span>Polling</span><strong id="pollVal">Active</strong></div>
+  </div>
+
+  <div class="card">
+    <label for="apiUrlInput">Backend URL</label>
+    <input id="apiUrlInput" type="url" placeholder="http://127.0.0.1:18421" />
+
+    <label for="apiTokenInput">API Token (optional)</label>
+    <input id="apiTokenInput" type="password" placeholder="Leave blank if auth disabled" />
+
+    <div class="actions">
+      <button id="saveBtn" type="button">Save</button>
+      <button id="pauseBtn" type="button">Pause</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
