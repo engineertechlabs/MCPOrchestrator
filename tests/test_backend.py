@@ -56,7 +56,8 @@ class DevPilotBackendTests(unittest.TestCase):
     def test_single_active_task_guard_and_bridge_lease_lifecycle(self) -> None:
         dash = self.client.get("/")
         self.assertEqual(dash.status_code, 200)
-        self.assertIn("MCPOrchestrator Dashboard", dash.text)
+        self.assertIn("MCPOrchestrator", dash.text)
+        self.assertIn("Task Queue", dash.text)
 
         task_id = self._create_sample_task()
 
