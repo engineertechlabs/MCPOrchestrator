@@ -173,10 +173,10 @@ python -m backend.cli uninstall-service
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DEVPILOT_DB` | `backend/devpilot.sqlite3` | Custom path for the SQLite database file |
-| `DEVPILOT_PORT` | `18421` | Local HTTP port for the backend |
-| `DEVPILOT_API_TOKEN` | _(empty)_ | Optional shared secret token (`X-MCPOrchestrator-Token` / `Bearer`) |
-| `DEVPILOT_MAX_RETRIES` | `3` | Maximum automatic `NEEDS_REWORK` retries per task |
+| `MCPORCH_DB` | `backend/mcporchestrator.sqlite3` | Custom path for the SQLite database file |
+| `MCPORCH_PORT` | `18421` | Local HTTP port for the backend |
+| `MCPORCH_API_TOKEN` | _(empty)_ | Optional shared secret token (`X-MCPOrchestrator-Token` / `Bearer`) |
+| `MCPORCH_MAX_RETRIES` | `3` | Maximum automatic `NEEDS_REWORK` retries per task |
 
 ### 1.4 Verify the backend is running
 
@@ -254,7 +254,7 @@ Replace `/ABSOLUTE/PATH/TO/MCPOrchestrator` with the full path to your cloned fo
       "command": "/ABSOLUTE/PATH/TO/MCPOrchestrator/.venv/bin/python",
       "args": ["/ABSOLUTE/PATH/TO/MCPOrchestrator/mcp-server/server.py"],
       "env": {
-        "DEVPILOT_URL": "http://127.0.0.1:18421"
+        "MCPORCH_URL": "http://127.0.0.1:18421"
       }
     }
   }
@@ -270,7 +270,7 @@ Replace `/ABSOLUTE/PATH/TO/MCPOrchestrator` with the full path to your cloned fo
       "command": "C:\\ABSOLUTE\\PATH\\TO\\MCPOrchestrator\\.venv\\Scripts\\python.exe",
       "args": ["C:\\ABSOLUTE\\PATH\\TO\\MCPOrchestrator\\mcp-server\\server.py"],
       "env": {
-        "DEVPILOT_URL": "http://127.0.0.1:18421"
+        "MCPORCH_URL": "http://127.0.0.1:18421"
       }
     }
   }
@@ -279,7 +279,7 @@ Replace `/ABSOLUTE/PATH/TO/MCPOrchestrator` with the full path to your cloned fo
 
 **Where to place this config:**
 - **Claude Desktop**: `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows)
-- **Cursor / Windsurf / Cline / Claude Code**: Add the `devpilot` block to your tool's `mcpServers` JSON configuration.
+- **Cursor / Windsurf / Cline / Claude Code**: Add the `mcporchestrator` block to your tool's `mcpServers` JSON configuration.
 
 Restart or reload your AI tool's MCP servers and confirm these 8 tools appear:
 - `mcporch_create_task` — Create a new task and queue its planning prompt

@@ -3,15 +3,15 @@ import time
 import httpx
 from mcp.server.fastmcp import FastMCP
 
-BASE = (os.environ.get("MCPORCH_URL") or os.environ.get("DEVPILOT_URL") or "http://127.0.0.1:18421").rstrip("/")
-API_TOKEN = (os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("DEVPILOT_API_TOKEN") or "").strip()
+BASE = (os.environ.get("MCPORCH_URL") or os.environ.get("MCPORCH_URL") or "http://127.0.0.1:18421").rstrip("/")
+API_TOKEN = (os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("MCPORCH_API_TOKEN") or "").strip()
 mcp = FastMCP("mcporchestrator")
 
 
 def request(method: str, path: str, **kwargs):
     headers = dict(kwargs.pop("headers", {}) or {})
     if API_TOKEN:
-        headers["X-DevPilot-Token"] = API_TOKEN
+        headers["X-MCPOrch-Token"] = API_TOKEN
     with httpx.Client(timeout=30) as client:
         response = client.request(method, f"{BASE}{path}", headers=headers, **kwargs)
         if response.is_error:

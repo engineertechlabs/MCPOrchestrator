@@ -21,4 +21,4 @@ A clear and concise description of what happened.
 3. Observe error:
 
 ## Logs / Console output
-Paste any relevant `[DevPilot]` browser console logs, backend logs, or test output (remove any tokens).
+Paste any relevant `[MCPOrchestrator]` browser console logs, backend logs, or test output (remove any tokens).

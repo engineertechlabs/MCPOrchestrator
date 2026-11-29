@@ -5,7 +5,7 @@
   "description": "Bridges the MCPOrchestrator local server with a ChatGPT conversation.",
   "browser_specific_settings": {
     "gecko": {
-      "id": "devpilot-bridge@local.dev",
+      "id": "mcporchestrator-bridge@local.dev",
       "strict_min_version": "109.0"
     }
   },

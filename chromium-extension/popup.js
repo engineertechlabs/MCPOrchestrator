@@ -54,7 +54,7 @@
 
   async function refresh() {
     try {
-      const status = await send({ type: "DEVPILOT_GET_STATUS" });
+      const status = await send({ type: "MCPORCH_GET_STATUS" });
       render(status);
     } catch (err) {
       healthBadge.textContent = "Error";
@@ -67,7 +67,7 @@
     msg.textContent = "";
     try {
       await send({
-        type: "DEVPILOT_SET_CONFIG",
+        type: "MCPORCH_SET_CONFIG",
         payload: {
           apiUrl: apiUrlInput.value,
           apiToken: apiTokenInput.value,
@@ -84,7 +84,7 @@
     msg.textContent = "";
     try {
       await send({
-        type: "DEVPILOT_SET_CONFIG",
+        type: "MCPORCH_SET_CONFIG",
         payload: { paused: !paused },
       });
       await refresh();

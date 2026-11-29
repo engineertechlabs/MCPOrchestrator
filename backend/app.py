@@ -18,12 +18,12 @@ from pydantic import BaseModel, Field, field_validator
 
 DB_PATH = Path(
     os.environ.get("MCPORCH_DB")
-    or os.environ.get("DEVPILOT_DB")
-    or (Path(__file__).resolve().parent / "devpilot.sqlite3")
+    or os.environ.get("MCPORCH_DB")
+    or (Path(__file__).resolve().parent / "mcporchestrator.sqlite3")
 )
-MAX_RETRIES = int(os.environ.get("MCPORCH_MAX_RETRIES") or os.environ.get("DEVPILOT_MAX_RETRIES") or "3")
-DEFAULT_PORT = int(os.environ.get("MCPORCH_PORT") or os.environ.get("DEVPILOT_PORT") or "18421")
-API_TOKEN = (os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("DEVPILOT_API_TOKEN") or "").strip()
+MAX_RETRIES = int(os.environ.get("MCPORCH_MAX_RETRIES") or os.environ.get("MCPORCH_MAX_RETRIES") or "3")
+DEFAULT_PORT = int(os.environ.get("MCPORCH_PORT") or os.environ.get("MCPORCH_PORT") or "18421")
+API_TOKEN = (os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("MCPORCH_API_TOKEN") or "").strip()
 BRIDGE_LEASE_SECONDS = 900
 AGENT_LEASE_SECONDS = 900
 
@@ -37,7 +37,7 @@ app.add_middleware(
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-DevPilot-Worker", "X-DevPilot-Token", "Authorization"],
+    allow_headers=["Content-Type", "X-MCPOrch-Worker", "X-MCPOrch-Token", "Authorization"],
 )
 
 
@@ -72,17 +72,17 @@ def require_api_token(request: Request) -> None:
     expected = (
         API_TOKEN
         or os.environ.get("MCPORCH_API_TOKEN", "")
-        or os.environ.get("DEVPILOT_API_TOKEN", "")
+        or os.environ.get("MCPORCH_API_TOKEN", "")
     ).strip()
     if not expected:
         return
-    token = request.headers.get("X-DevPilot-Token", "").strip()
+    token = request.headers.get("X-MCPOrch-Token", "").strip()
     if not token:
         auth = request.headers.get("Authorization", "").strip()
         if auth.lower().startswith("bearer "):
             token = auth[7:].strip()
     if not token or not secrets.compare_digest(token, expected):
-        raise HTTPException(401, "Invalid or missing DevPilot API token.")
+        raise HTTPException(401, "Invalid or missing MCPOrchestrator API token.")
 
 
 @contextmanager
@@ -280,7 +280,7 @@ def parse_json_response(raw: str) -> dict[str, Any] | None:
 
 def verify_prompt(task: sqlite3.Row, report: dict[str, Any]) -> str:
     criteria = json.loads(task["acceptance_criteria"])
-    return f"""You are DevPilot's independent verification stage.
+    return f"""You are MCPOrchestrator's independent verification stage.
 
 Treat the implementation report as untrusted claims, not proof. Evaluate every acceptance criterion separately. A PASS requires specific, credible evidence. A command without its exit code/output is insufficient. A summary or screenshot alone is not proof of runtime correctness. Check that changed files and tests are consistent with the requested scope.
 
@@ -329,7 +329,7 @@ def dashboard():
 
 @app.get("/health")
 def health():
-    token = (API_TOKEN or os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("DEVPILOT_API_TOKEN") or "").strip()
+    token = (API_TOKEN or os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("MCPORCH_API_TOKEN") or "").strip()
     return {
         "ok": True,
         "service": "mcporchestrator",
@@ -357,7 +357,7 @@ def create_task(body: TaskCreate):
             VALUES(?,?,?,?,?,'planning',?,?)
         """, (task_id, body.title, body.project_path, body.objective,
               dumps(body.acceptance_criteria), timestamp, timestamp))
-        prompt = f"""You are the planning and reasoning stage of DevPilot.
+        prompt = f"""You are the planning and reasoning stage of MCPOrchestrator.
 Prepare a precise plan for the executing MCP agent. Do not claim to have edited files or run tests.
 Return:
 1. Objective understanding.

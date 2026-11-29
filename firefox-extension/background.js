@@ -1,27 +1,27 @@
 (() => {
   "use strict";
 
-  if (!globalThis.DevPilotCoordinator && typeof importScripts === "function") {
+  if (!globalThis.MCPOrchCoordinator && typeof importScripts === "function") {
     importScripts("coordinator.js");
   }
 
   const VERSION = "1.0.0";
   const DEFAULT_API = "http://127.0.0.1:18421";
-  const CONFIG_KEYS = ["devpilot_api_url", "devpilot_api_token", "devpilot_paused"];
+  const CONFIG_KEYS = ["mcporch_api_url", "mcporch_api_token", "mcporch_paused"];
 
   const {
     createChromeSessionStorage,
     createMemoryStorage,
     createTabCoordinator,
     createRetryTracker,
-  } = globalThis.DevPilotCoordinator;
+  } = globalThis.MCPOrchCoordinator;
 
   const storageAdapter = chrome?.storage?.session
     ? createChromeSessionStorage(chrome.storage.session)
     : createMemoryStorage();
 
   const retryStorageAdapter = chrome?.storage?.session
-    ? createChromeSessionStorage(chrome.storage.session, "devpilot_bridge_retry_state")
+    ? createChromeSessionStorage(chrome.storage.session, "mcporch_bridge_retry_state")
     : createMemoryStorage();
 
   const coordinator = createTabCoordinator({
@@ -40,11 +40,11 @@
       return { apiUrl: DEFAULT_API, apiToken: "", paused: false };
     }
     const stored = await chrome.storage.local.get(CONFIG_KEYS);
-    const rawUrl = String(stored?.devpilot_api_url || DEFAULT_API).trim().replace(/\/+$/, "");
+    const rawUrl = String(stored?.mcporch_api_url || DEFAULT_API).trim().replace(/\/+$/, "");
     return {
       apiUrl: rawUrl || DEFAULT_API,
-      apiToken: String(stored?.devpilot_api_token || "").trim(),
-      paused: Boolean(stored?.devpilot_paused),
+      apiToken: String(stored?.mcporch_api_token || "").trim(),
+      paused: Boolean(stored?.mcporch_paused),
     };
   }
 
@@ -55,13 +55,27 @@
     const next = {};
     if (typeof patch.apiUrl === "string") {
       const cleaned = patch.apiUrl.trim().replace(/\/+$/, "");
-      next.devpilot_api_url = cleaned || DEFAULT_API;
+      if (cleaned) {
+        let parsed;
+        try {
+          parsed = new URL(cleaned);
+        } catch (_) {
+          throw new Error("Invalid API URL.");
+        }
+        if (
+          parsed.protocol !== "http:" ||
+          (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost")
+        ) {
+          throw new Error("API URL must use http://127.0.0.1 or http://localhost.");
+        }
+      }
+      next.mcporch_api_url = cleaned || DEFAULT_API;
     }
     if (typeof patch.apiToken === "string") {
-      next.devpilot_api_token = patch.apiToken.trim();
+      next.mcporch_api_token = patch.apiToken.trim();
     }
     if (typeof patch.paused === "boolean") {
-      next.devpilot_paused = patch.paused;
+      next.mcporch_paused = patch.paused;
     }
     await chrome.storage.local.set(next);
     return getConfig();
@@ -74,7 +88,7 @@
       ...(options.headers || {}),
     };
     if (apiToken) {
-      headers["X-DevPilot-Token"] = apiToken;
+      headers["X-MCPOrch-Token"] = apiToken;
     }
 
     const response = await fetch(`${apiUrl}${path}`, {
@@ -84,7 +98,7 @@
 
     if (!response.ok) {
       const body = await response.text().catch(() => "");
-      const error = new Error(`DevPilot API ${response.status}: ${body.slice(0, 500)}`);
+      const error = new Error(`MCPOrchestrator API ${response.status}: ${body.slice(0, 500)}`);
       error.status = response.status;
       throw error;
     }
@@ -93,7 +107,7 @@
   }
 
   function sendError(sendResponse, error) {
-    console.error("[DevPilot background]", error);
+    console.error("[MCPOrchestrator background]", error);
     sendResponse({
       ok: false,
       status: typeof error?.status === "number" ? error.status : null,
@@ -105,7 +119,7 @@
     chrome.tabs.onRemoved.addListener(tabId => {
       coordinator.releaseTab(tabId).then(res => {
         if (res.released) {
-          console.info("[DevPilot] Released processing ownership after tab closed.", tabId);
+          console.info("[MCPOrchestrator] Released processing ownership after tab closed.", tabId);
         }
       });
     });
@@ -116,7 +130,7 @@
       if (changeInfo.status === "loading") {
         coordinator.releaseTab(tabId).then(res => {
           if (res.released) {
-            console.info("[DevPilot] Released processing ownership on tab reload/navigation.", tabId);
+            console.info("[MCPOrchestrator] Released processing ownership on tab reload/navigation.", tabId);
           }
         });
       }
@@ -128,21 +142,33 @@
 
     const tabId = sender?.tab?.id ?? null;
 
-    if (message.type === "DEVPILOT_GET_CONFIG") {
+    if (message.type === "MCPORCH_GET_CONFIG") {
+      if (sender?.tab) {
+        sendResponse({ ok: false, error: "Forbidden from content script." });
+        return false;
+      }
       getConfig()
         .then(data => sendResponse({ ok: true, data }))
         .catch(error => sendError(sendResponse, error));
       return true;
     }
 
-    if (message.type === "DEVPILOT_SET_CONFIG") {
+    if (message.type === "MCPORCH_SET_CONFIG") {
+      if (sender?.tab) {
+        sendResponse({ ok: false, error: "Forbidden from content script." });
+        return false;
+      }
       setConfig(message.payload || {})
         .then(data => sendResponse({ ok: true, data }))
         .catch(error => sendError(sendResponse, error));
       return true;
     }
 
-    if (message.type === "DEVPILOT_GET_STATUS") {
+    if (message.type === "MCPORCH_GET_STATUS") {
+      if (sender?.tab) {
+        sendResponse({ ok: false, error: "Forbidden from content script." });
+        return false;
+      }
       (async () => {
         const [config, lock] = await Promise.all([getConfig(), coordinator.getLock()]);
         let health = null;
@@ -159,7 +185,7 @@
       return true;
     }
 
-    if (message.type === "DEVPILOT_ACQUIRE_OWNERSHIP") {
+    if (message.type === "MCPORCH_ACQUIRE_OWNERSHIP") {
       (async () => {
         const { paused } = await getConfig();
         if (paused) {
@@ -172,7 +198,7 @@
       return true;
     }
 
-    if (message.type === "DEVPILOT_HEARTBEAT_OWNERSHIP") {
+    if (message.type === "MCPORCH_HEARTBEAT_OWNERSHIP") {
       coordinator
         .heartbeat(tabId, message.ownerId)
         .then(data => sendResponse({ ok: true, data }))
@@ -180,7 +206,7 @@
       return true;
     }
 
-    if (message.type === "DEVPILOT_RELEASE_OWNERSHIP") {
+    if (message.type === "MCPORCH_RELEASE_OWNERSHIP") {
       coordinator
         .release(tabId, message.ownerId)
         .then(data => sendResponse({ ok: true, data }))
@@ -188,7 +214,7 @@
       return true;
     }
 
-    if (message.type === "DEVPILOT_GET_NEXT") {
+    if (message.type === "MCPORCH_GET_NEXT") {
       (async () => {
         const { paused } = await getConfig();
         if (paused) {
@@ -208,7 +234,7 @@
       return true;
     }
 
-    if (message.type === "DEVPILOT_POST_RESPONSE") {
+    if (message.type === "MCPORCH_POST_RESPONSE") {
       apiRequest("/bridge/response", {
         method: "POST",
         body: JSON.stringify(message.payload || {}),
@@ -221,7 +247,7 @@
       return true;
     }
 
-    if (message.type === "DEVPILOT_CAN_ATTEMPT_MESSAGE") {
+    if (message.type === "MCPORCH_CAN_ATTEMPT_MESSAGE") {
       retryTracker
         .canAttempt(message.messageId)
         .then(data => sendResponse({ ok: true, data }))
@@ -229,7 +255,7 @@
       return true;
     }
 
-    if (message.type === "DEVPILOT_RECORD_MESSAGE_FAILURE") {
+    if (message.type === "MCPORCH_RECORD_MESSAGE_FAILURE") {
       retryTracker
         .recordFailure(message.messageId, message.stage, message.reason)
         .then(data => sendResponse({ ok: true, data }))
@@ -237,7 +263,7 @@
       return true;
     }
 
-    if (message.type === "DEVPILOT_CLEAR_MESSAGE_FAILURE") {
+    if (message.type === "MCPORCH_CLEAR_MESSAGE_FAILURE") {
       retryTracker
         .clear(message.messageId)
         .then(() => sendResponse({ ok: true, data: { cleared: true } }))
@@ -245,7 +271,7 @@
       return true;
     }
 
-    if (message.type === "DEVPILOT_RELEASE") {
+    if (message.type === "MCPORCH_RELEASE") {
       apiRequest("/bridge/release", {
         method: "POST",
         body: JSON.stringify(message.payload || {}),
@@ -255,7 +281,7 @@
       return true;
     }
 
-    if (message.type === "DEVPILOT_HEALTH") {
+    if (message.type === "MCPORCH_HEALTH") {
       apiRequest("/health")
         .then(data => sendResponse({ ok: true, data }))
         .catch(error => sendError(sendResponse, error));
@@ -263,5 +289,5 @@
     }
   });
 
-  console.info(`[DevPilot] Background service worker v${VERSION} ready.`);
+  console.info(`[MCPOrchestrator] Background service worker v${VERSION} ready.`);
 })();

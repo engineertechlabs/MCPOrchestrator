@@ -11,10 +11,10 @@ from fastapi.testclient import TestClient
 import backend.app as app_module
 
 
-class DevPilotBackendTests(unittest.TestCase):
+class MCPOrchestratorBackendTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmpdir = tempfile.TemporaryDirectory()
-        self.db_path = Path(self.tmpdir.name) / "test_devpilot.sqlite3"
+        self.db_path = Path(self.tmpdir.name) / "test_mcporchestrator.sqlite3"
         self.orig_db_path = app_module.DB_PATH
         app_module.DB_PATH = self.db_path
         app_module.init_db()
@@ -248,13 +248,13 @@ class DevPilotBackendTests(unittest.TestCase):
             # Protected routes reject missing/wrong token
             self.assertEqual(self.client.get("/tasks").status_code, 401)
             self.assertEqual(
-                self.client.get("/tasks", headers={"X-DevPilot-Token": "wrong"}).status_code,
+                self.client.get("/tasks", headers={"X-MCPOrch-Token": "wrong"}).status_code,
                 401,
             )
 
-            # Accept X-DevPilot-Token and Authorization: Bearer
+            # Accept X-MCPOrch-Token and Authorization: Bearer
             self.assertEqual(
-                self.client.get("/tasks", headers={"X-DevPilot-Token": "secret-test-token"}).status_code,
+                self.client.get("/tasks", headers={"X-MCPOrch-Token": "secret-test-token"}).status_code,
                 200,
             )
             self.assertEqual(

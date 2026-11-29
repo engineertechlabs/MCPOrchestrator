@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Task lifecycle management (`planning` → `agent_pending` → `executing` → `verifying` → `complete` / `manual_review` / `failed`).
   - Atomic lease management for browser bridge (`/bridge/next`, `/bridge/release`, `/bridge/response`) and MCP agents (`/agent/next`, `/agent/heartbeat`, `/agent/report`).
   - Task cancellation (`POST /tasks/{task_id}/cancel`) and bridge lease reset (`POST /tasks/{task_id}/reset-bridge-lease`).
-  - Optional shared-secret authentication via `MCPORCH_API_TOKEN` (`X-DevPilot-Token` / `Authorization: Bearer`).
+  - Optional shared-secret authentication via `MCPORCH_API_TOKEN` (`X-MCPOrch-Token` / `Authorization: Bearer`).
   - Non-common default port `18421` (`MCPORCH_PORT`).
 - **Cross-Platform CLI & OS User Services (`backend/cli.py`, `pyproject.toml`)**:
   - `mcporchestrator start`, `status`, `install-service`, `uninstall-service`.

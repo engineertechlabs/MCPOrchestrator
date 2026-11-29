@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const DEFAULT_LOCK_KEY = "devpilot_bridge_owner_lock";
+  const DEFAULT_LOCK_KEY = "mcporch_bridge_owner_lock";
   const DEFAULT_LOCK_TTL_MS = 60 * 1000;
 
   function createMemoryStorage() {
@@ -279,7 +279,7 @@
     createRetryTracker,
   };
 
-  globalThis.DevPilotCoordinator = exported;
+  globalThis.MCPOrchCoordinator = exported;
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exported;
   }

@@ -15,7 +15,7 @@ import uvicorn
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = int(os.environ.get("MCPORCH_PORT") or os.environ.get("DEVPILOT_PORT") or "18421")
+DEFAULT_PORT = int(os.environ.get("MCPORCH_PORT") or os.environ.get("MCPORCH_PORT") or "18421")
 SERVICE_NAME = "mcporchestrator"
 LAUNCHD_LABEL = "com.mcporchestrator.server"
 WINDOWS_TASK_NAME = "MCPOrchestratorServer"
@@ -26,10 +26,13 @@ def render_systemd_unit(
     workdir: Path,
     port: int,
     token: str = "",
+    env_file: Path | None = None,
 ) -> str:
-    env_lines = [f"Environment=DEVPILOT_PORT={port}"]
-    if token:
-        env_lines.append(f"Environment=DEVPILOT_API_TOKEN={token}")
+    env_lines = [f"Environment=MCPORCH_PORT={port}"]
+    if env_file is not None:
+        env_lines.append(f"EnvironmentFile={env_file}")
+    elif token:
+        env_lines.append(f"Environment=MCPORCH_API_TOKEN={token}")
     env_block = "\n".join(env_lines)
     exec_cmd = f"{shlex.quote(python_exec)} -m backend.cli start --port {port}"
     return (
@@ -55,13 +58,13 @@ def render_launchd_plist(
     token: str = "",
     log_dir: Path | None = None,
 ) -> str:
-    logs = log_dir or (Path.home() / "Library" / "Logs" / "DevPilot")
+    logs = log_dir or (Path.home() / "Library" / "Logs" / "MCPOrchestrator")
     env_entries = [
-        f"    <key>DEVPILOT_PORT</key>\n    <string>{port}</string>"
+        f"    <key>MCPORCH_PORT</key>\n    <string>{port}</string>"
     ]
     if token:
         env_entries.append(
-            f"    <key>DEVPILOT_API_TOKEN</key>\n    <string>{xml_escape(token)}</string>"
+            f"    <key>MCPORCH_API_TOKEN</key>\n    <string>{xml_escape(token)}</string>"
         )
     env_xml = "\n".join(env_entries)
     return (
@@ -87,8 +90,8 @@ def render_launchd_plist(
         "  </dict>\n"
         "  <key>RunAtLoad</key>\n  <true/>\n"
         "  <key>KeepAlive</key>\n  <true/>\n"
-        f"  <key>StandardOutPath</key>\n  <string>{xml_escape(str(logs / 'devpilot.out.log'))}</string>\n"
-        f"  <key>StandardErrorPath</key>\n  <string>{xml_escape(str(logs / 'devpilot.err.log'))}</string>\n"
+        f"  <key>StandardOutPath</key>\n  <string>{xml_escape(str(logs / 'mcporchestrator.out.log'))}</string>\n"
+        f"  <key>StandardErrorPath</key>\n  <string>{xml_escape(str(logs / 'mcporchestrator.err.log'))}</string>\n"
         "</dict>\n"
         "</plist>\n"
     )
@@ -106,7 +109,7 @@ def render_windows_task_cmd(python_exec: str, workdir: Path, port: int) -> str:
 
 
 def cmd_start(args: argparse.Namespace) -> int:
-    os.environ["DEVPILOT_PORT"] = str(args.port)
+    os.environ["MCPORCH_PORT"] = str(args.port)
     uvicorn.run(
         "backend.app:app",
         host=args.host,
@@ -123,23 +126,29 @@ def cmd_status(args: argparse.Namespace) -> int:
         print(json.dumps(res.json(), indent=2))
         return 0 if res.is_success else 1
     except Exception as exc:
-        print(f"DevPilot backend unreachable at {url}: {exc}", file=sys.stderr)
+        print(f"MCPOrchestrator backend unreachable at {url}: {exc}", file=sys.stderr)
         return 1
 
 
 def cmd_install_service(args: argparse.Namespace) -> int:
     system = platform.system()
     port = args.port
-    token = args.token or os.environ.get("DEVPILOT_API_TOKEN", "").strip()
+    token = args.token or os.environ.get("MCPORCH_API_TOKEN", "").strip()
     py = sys.executable
 
     if system == "Linux":
         unit_path = Path.home() / ".config" / "systemd" / "user" / f"{SERVICE_NAME}.service"
-        content = render_systemd_unit(py, PROJECT_ROOT, port, token)
+        env_path = unit_path.with_suffix(".env")
+        content = render_systemd_unit(py, PROJECT_ROOT, port, token, env_file=env_path if token else None)
         if args.dry_run:
             print(f"# Target: {unit_path}\n{content}")
             return 0
         unit_path.parent.mkdir(parents=True, exist_ok=True)
+        if token:
+            env_path.write_text(f"MCPORCH_API_TOKEN={token}\n", encoding="utf-8")
+            os.chmod(env_path, 0o600)
+        elif env_path.exists():
+            env_path.unlink()
         unit_path.write_text(content, encoding="utf-8")
         subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
         subprocess.run(["systemctl", "--user", "enable", "--now", f"{SERVICE_NAME}.service"], check=True)
@@ -148,7 +157,7 @@ def cmd_install_service(args: argparse.Namespace) -> int:
 
     if system == "Darwin":
         plist_path = Path.home() / "Library" / "LaunchAgents" / f"{LAUNCHD_LABEL}.plist"
-        log_dir = Path.home() / "Library" / "Logs" / "DevPilot"
+        log_dir = Path.home() / "Library" / "Logs" / "MCPOrchestrator"
         content = render_launchd_plist(py, PROJECT_ROOT, port, token, log_dir)
         if args.dry_run:
             print(f"# Target: {plist_path}\n{content}")
@@ -184,12 +193,15 @@ def cmd_uninstall_service(args: argparse.Namespace) -> int:
 
     if system == "Linux":
         unit_path = Path.home() / ".config" / "systemd" / "user" / f"{SERVICE_NAME}.service"
+        env_path = unit_path.with_suffix(".env")
         if args.dry_run:
             print(f"# Would disable and remove {unit_path}")
             return 0
         subprocess.run(["systemctl", "--user", "disable", "--now", f"{SERVICE_NAME}.service"], check=False)
         if unit_path.exists():
             unit_path.unlink()
+        if env_path.exists():
+            env_path.unlink()
         subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
         print(f"Removed systemd user service: {unit_path}")
         return 0
@@ -223,23 +235,23 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mcporchestrator", description="MCPOrchestrator local server CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_start = sub.add_parser("start", help="Start the DevPilot FastAPI server")
+    p_start = sub.add_parser("start", help="Start the MCPOrchestrator FastAPI server")
     p_start.add_argument("--host", default=DEFAULT_HOST)
     p_start.add_argument("--port", type=int, default=DEFAULT_PORT)
     p_start.add_argument("--reload", action="store_true")
     p_start.set_defaults(func=cmd_start)
 
-    p_status = sub.add_parser("status", help="Check DevPilot backend health")
+    p_status = sub.add_parser("status", help="Check MCPOrchestrator backend health")
     p_status.add_argument("--url", default=f"http://{DEFAULT_HOST}:{DEFAULT_PORT}")
     p_status.set_defaults(func=cmd_status)
 
-    p_inst = sub.add_parser("install-service", help="Install DevPilot as a user-level OS background service")
+    p_inst = sub.add_parser("install-service", help="Install MCPOrchestrator as a user-level OS background service")
     p_inst.add_argument("--port", type=int, default=DEFAULT_PORT)
     p_inst.add_argument("--token", default="")
     p_inst.add_argument("--dry-run", action="store_true")
     p_inst.set_defaults(func=cmd_install_service)
 
-    p_uninst = sub.add_parser("uninstall-service", help="Remove the DevPilot user-level OS background service")
+    p_uninst = sub.add_parser("uninstall-service", help="Remove the MCPOrchestrator user-level OS background service")
     p_uninst.add_argument("--dry-run", action="store_true")
     p_uninst.set_defaults(func=cmd_uninstall_service)
 

@@ -257,10 +257,10 @@
   }
 
   /**
-   * Determine whether composer text can be safely attributed to this DevPilot insertion attempt.
+   * Determine whether composer text can be safely attributed to this MCPOrchestrator insertion attempt.
    * Never returns true for unrelated user text.
    */
-  function isLikelyDevPilotContent(composerText, expectedPrompt) {
+  function isLikelyMCPOrchContent(composerText, expectedPrompt) {
     const actualCompact = normalizeForComparison(composerText).replace(/\s+/g, " ").trim();
     const expectedCompact = normalizeForComparison(expectedPrompt).replace(/\s+/g, " ").trim();
 
@@ -380,7 +380,7 @@
     const state = {
       phase: BRIDGE_STATES.IDLE,
       message: null,
-      composerModifiedByDevPilot: false,
+      composerModifiedByMCPOrch: false,
       submissionAttempted: false,
       lastError: null,
       history: [],
@@ -415,7 +415,7 @@
         transition(BRIDGE_STATES.COMPOSER_READY);
       },
       markInserting() {
-        state.composerModifiedByDevPilot = true;
+        state.composerModifiedByMCPOrch = true;
         transition(BRIDGE_STATES.INSERTING);
       },
       markInsertedVerified(strategy) {
@@ -452,7 +452,7 @@
   /**
    * Decide whether a queue lease may be safely released after an error.
    * Never releases after submission was attempted, and never releases if an
-   * incomplete DevPilot insertion remains in the composer.
+   * incomplete MCPOrchestrator insertion remains in the composer.
    */
   function shouldReleaseLeaseOnFailure(machineState, cleanupOutcome) {
     if (!machineState || !machineState.message) {
@@ -461,7 +461,7 @@
     if (machineState.submissionAttempted) {
       return false;
     }
-    if (!machineState.composerModifiedByDevPilot) {
+    if (!machineState.composerModifiedByMCPOrch) {
       return true;
     }
     return Boolean(cleanupOutcome && cleanupOutcome.cleaned === true);
@@ -603,7 +603,7 @@
     extractComposerText,
     isComposerEmpty,
     verifyInsertedPrompt,
-    isLikelyDevPilotContent,
+    isLikelyMCPOrchContent,
     doesUserMessageMatchPrompt,
     isSendButtonCandidate,
     isContextInvalidationError,
@@ -617,7 +617,7 @@
     shouldReleaseLeaseOnFailure,
   };
 
-  globalThis.DevPilotBridgeUtils = exported;
+  globalThis.MCPOrchBridgeUtils = exported;
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exported;
   }

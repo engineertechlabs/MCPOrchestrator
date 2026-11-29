@@ -81,7 +81,7 @@ test("isComposerEmpty detects attachments even when text is empty", () => {
 
 test("verifyInsertedPrompt accepts canonical, paragraph-normalized, and markdown-list prompts", () => {
   const multilinePrompt = [
-    "You are the planning stage of DevPilot.",
+    "You are the planning stage of MCPOrchestrator.",
     "Return:",
     "1. Objective understanding.",
     "2. Repository inspection plan.",
@@ -90,7 +90,7 @@ test("verifyInsertedPrompt accepts canonical, paragraph-normalized, and markdown
   ].join("\n");
 
   const composer = makeEl("div", { class: "ProseMirror" }, [
-    makeEl("p", {}, [makeTextNode("You are the planning stage of DevPilot.")]),
+    makeEl("p", {}, [makeTextNode("You are the planning stage of MCPOrchestrator.")]),
     makeEl("p", {}, [makeTextNode("Return:")]),
     makeEl("ol", {}, [
       makeEl("li", {}, [makeEl("p", {}, [makeTextNode("Objective understanding.")])]),
@@ -113,7 +113,7 @@ test("verifyInsertedPrompt accepts canonical, paragraph-normalized, and markdown
 });
 
 test("verifyInsertedPrompt rejects truncated or missing prompt content", () => {
-  const prompt = "You are the planning and reasoning stage of DevPilot. Prepare a precise plan.";
+  const prompt = "You are the planning and reasoning stage of MCPOrchestrator. Prepare a precise plan.";
   const truncated = "You are the planning and";
   const res = utils.verifyInsertedPrompt(prompt, truncated);
   assert.equal(res.ok, false);
@@ -122,26 +122,26 @@ test("verifyInsertedPrompt rejects truncated or missing prompt content", () => {
   assert.equal(emptyRes.ok, false);
 });
 
-test("isLikelyDevPilotContent distinguishes DevPilot partial insertion from unrelated user draft", () => {
-  const prompt = "You are the planning and reasoning stage of DevPilot. Prepare a precise plan for the executing agent.";
+test("isLikelyMCPOrchContent distinguishes MCPOrchestrator partial insertion from unrelated user draft", () => {
+  const prompt = "You are the planning and reasoning stage of MCPOrchestrator. Prepare a precise plan for the executing agent.";
   assert.equal(
-    utils.isLikelyDevPilotContent("You are the planning and reasoning stage", prompt),
+    utils.isLikelyMCPOrchContent("You are the planning and reasoning stage", prompt),
     true
   );
   assert.equal(
-    utils.isLikelyDevPilotContent("Can you explain how React hooks work in detail?", prompt),
+    utils.isLikelyMCPOrchContent("Can you explain how React hooks work in detail?", prompt),
     false
   );
 });
 
 test("doesUserMessageMatchPrompt validates rendered user message bubbles", () => {
   const prompt = [
-    "You are the planning stage of DevPilot.",
+    "You are the planning stage of MCPOrchestrator.",
     "1. Inspect files",
     "2. Write tests",
     "- Verify backend compatibility",
   ].join("\n");
-  const renderedBubble = "You are the planning stage of DevPilot.\nInspect files\nWrite tests\nVerify backend compatibility";
+  const renderedBubble = "You are the planning stage of MCPOrchestrator.\nInspect files\nWrite tests\nVerify backend compatibility";
   assert.equal(utils.doesUserMessageMatchPrompt(renderedBubble, prompt), true);
   assert.equal(utils.doesUserMessageMatchPrompt("Different unrelated message", prompt), false);
 });
@@ -183,11 +183,11 @@ test("state machine and lease release policy protect user drafts and post-submis
   // Failed before touching composer -> safe to release lease
   assert.equal(utils.shouldReleaseLeaseOnFailure(machine.getState(), { cleaned: true }), true);
 
-  // Composer modified by DevPilot, cleanup failed -> do NOT release lease
+  // Composer modified by MCPOrchestrator, cleanup failed -> do NOT release lease
   machine.markInserting();
   assert.equal(utils.shouldReleaseLeaseOnFailure(machine.getState(), { cleaned: false }), false);
 
-  // Composer modified by DevPilot, cleanup succeeded -> safe to release lease
+  // Composer modified by MCPOrchestrator, cleanup succeeded -> safe to release lease
   assert.equal(utils.shouldReleaseLeaseOnFailure(machine.getState(), { cleaned: true }), true);
 
   // Submission attempted -> NEVER release lease
@@ -256,20 +256,20 @@ test("manifest.json and extension files use consistent version 0.2.5 and wire al
   assert.deepEqual(manifest.content_scripts[0].js, ["bridge_utils.js", "adapters.js", "content.js"]);
 
   const messageTypes = [
-    "DEVPILOT_ACQUIRE_OWNERSHIP",
-    "DEVPILOT_HEARTBEAT_OWNERSHIP",
-    "DEVPILOT_RELEASE_OWNERSHIP",
-    "DEVPILOT_GET_NEXT",
-    "DEVPILOT_POST_RESPONSE",
-    "DEVPILOT_RELEASE",
-    "DEVPILOT_CAN_ATTEMPT_MESSAGE",
-    "DEVPILOT_RECORD_MESSAGE_FAILURE",
+    "MCPORCH_ACQUIRE_OWNERSHIP",
+    "MCPORCH_HEARTBEAT_OWNERSHIP",
+    "MCPORCH_RELEASE_OWNERSHIP",
+    "MCPORCH_GET_NEXT",
+    "MCPORCH_POST_RESPONSE",
+    "MCPORCH_RELEASE",
+    "MCPORCH_CAN_ATTEMPT_MESSAGE",
+    "MCPORCH_RECORD_MESSAGE_FAILURE",
   ];
   for (const t of messageTypes) {
     assert.ok(contentJs.includes(t), `content.js missing ${t}`);
     assert.ok(backgroundJs.includes(t), `background.js missing ${t}`);
   }
-  assert.ok(backgroundJs.includes("DEVPILOT_CLEAR_MESSAGE_FAILURE"));
+  assert.ok(backgroundJs.includes("MCPORCH_CLEAR_MESSAGE_FAILURE"));
 });
 
 test("isSendButtonCandidate accepts valid Send/submit buttons and rejects disabled or non-send controls", () => {
@@ -349,7 +349,7 @@ test("isContextInvalidationError and isTransientBackgroundError distinguish fata
 });
 
 test("selectNewAssistantElement finds assistant turn even without data-message-author-role and never captures user prompt", () => {
-  const prompt = "Plan the DevPilot fix carefully.";
+  const prompt = "Plan the MCPOrchestrator fix carefully.";
   const userTurn = {
     getAttribute: k => (k === "data-turn" ? "user" : null),
     querySelector: () => null,

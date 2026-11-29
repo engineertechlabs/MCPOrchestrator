@@ -1,12 +1,12 @@
 (() => {
   "use strict";
 
-  if (window.__devpilotBridgeLoaded) return;
-  window.__devpilotBridgeLoaded = true;
+  if (window.__mcporchBridgeLoaded) return;
+  window.__mcporchBridgeLoaded = true;
 
-  const utils = window.DevPilotBridgeUtils;
+  const utils = window.MCPOrchBridgeUtils;
   if (!utils) {
-    console.error("[DevPilot] Bridge error: DevPilotBridgeUtils not loaded.");
+    console.error("[MCPOrchestrator] Bridge error: MCPOrchBridgeUtils not loaded.");
     return;
   }
 
@@ -17,7 +17,7 @@
     extractComposerText,
     isComposerEmpty,
     verifyInsertedPrompt,
-    isLikelyDevPilotContent,
+    isLikelyMCPOrchContent,
     doesUserMessageMatchPrompt,
     isSendButtonCandidate,
     isContextInvalidationError,
@@ -97,15 +97,15 @@
   }
 
   function log(...args) {
-    console.info("[DevPilot]", ...args);
+    console.info("[MCPOrchestrator]", ...args);
   }
 
   function warn(...args) {
-    console.warn("[DevPilot]", ...args);
+    console.warn("[MCPOrchestrator]", ...args);
   }
 
   function reportError(error) {
-    console.error("[DevPilot] Bridge error:", error?.message || error);
+    console.error("[MCPOrchestrator] Bridge error:", error?.message || error);
   }
 
   function sendToBackground(message) {
@@ -410,7 +410,7 @@
     if (!isComposerEmpty(composer)) {
       throw new Error(
         "ChatGPT composer contains existing text or attachments. " +
-          "Clear the draft before DevPilot sends a queued prompt."
+          "Clear the draft before MCPOrchestrator sends a queued prompt."
       );
     }
     machine.markComposerEmptyVerified();
@@ -477,9 +477,9 @@
     );
   }
 
-  async function cleanupDevPilotInsertion(prompt, machine) {
+  async function cleanupMCPOrchInsertion(prompt, machine) {
     const state = machine.getState();
-    if (!state.composerModifiedByDevPilot) {
+    if (!state.composerModifiedByMCPOrch) {
       return { cleaned: true, skipped: true };
     }
 
@@ -489,7 +489,7 @@
     }
 
     const currentText = extractComposerText(composer);
-    if (!isLikelyDevPilotContent(currentText, prompt)) {
+    if (!isLikelyMCPOrchContent(currentText, prompt)) {
       warn("Ownership of composer content could not be established; preserving draft.");
       return {
         cleaned: false,
@@ -528,7 +528,7 @@
 
       const emptyAfter = isComposerEmpty(getVisibleComposer() || composer);
       if (emptyAfter) {
-        log("Cleaned up incomplete DevPilot insertion from composer.");
+        log("Cleaned up incomplete MCPOrchestrator insertion from composer.");
         return { cleaned: true };
       }
       return { cleaned: false, reason: "Composer remained non-empty after cleanup." };
@@ -689,7 +689,7 @@
 
     try {
       await sendToBackground({
-        type: "DEVPILOT_RELEASE",
+        type: "MCPORCH_RELEASE",
         payload: {
           message_id: message.message_id,
           lease_token: message.lease_token,
@@ -751,7 +751,7 @@
 
     try {
       const ownership = await sendToBackground({
-        type: "DEVPILOT_ACQUIRE_OWNERSHIP",
+        type: "MCPORCH_ACQUIRE_OWNERSHIP",
         ownerId: OWNER_ID,
       });
 
@@ -764,13 +764,13 @@
 
       heartbeatTimer = setInterval(() => {
         sendToBackground({
-          type: "DEVPILOT_HEARTBEAT_OWNERSHIP",
+          type: "MCPORCH_HEARTBEAT_OWNERSHIP",
           ownerId: OWNER_ID,
         }).catch(() => {});
       }, HEARTBEAT_INTERVAL_MS);
 
       const result = await sendToBackground({
-        type: "DEVPILOT_GET_NEXT",
+        type: "MCPORCH_GET_NEXT",
         ownerId: OWNER_ID,
       });
 
@@ -805,7 +805,7 @@
       }
 
       const attemptCheck = await sendToBackground({
-        type: "DEVPILOT_CAN_ATTEMPT_MESSAGE",
+        type: "MCPORCH_CAN_ATTEMPT_MESSAGE",
         messageId: message.message_id,
       });
       if (!attemptCheck?.allowed) {
@@ -847,7 +847,7 @@
       setStage("backend_post");
       try {
         await sendToBackgroundWithRetry({
-          type: "DEVPILOT_POST_RESPONSE",
+          type: "MCPORCH_POST_RESPONSE",
           payload: {
             message_id: message.message_id,
             task_id: message.task_id,
@@ -892,14 +892,14 @@
         const currentState = machine.getState();
         let cleanupOutcome = { cleaned: true, skipped: true };
 
-        if (!currentState.submissionAttempted && currentState.composerModifiedByDevPilot) {
-          cleanupOutcome = await cleanupDevPilotInsertion(activeMessage.prompt, machine);
+        if (!currentState.submissionAttempted && currentState.composerModifiedByMCPOrch) {
+          cleanupOutcome = await cleanupMCPOrchInsertion(activeMessage.prompt, machine);
         }
 
         if (!currentState.submissionAttempted) {
           try {
             const failureRecord = await sendToBackground({
-              type: "DEVPILOT_RECORD_MESSAGE_FAILURE",
+              type: "MCPORCH_RECORD_MESSAGE_FAILURE",
               messageId: activeMessage.message_id,
               stage: currentStage,
               reason,
@@ -926,7 +926,7 @@
           }
         } else if (!currentState.submissionAttempted) {
           warn(
-            "Preserving queue lease because incomplete DevPilot content could not be safely cleaned up.",
+            "Preserving queue lease because incomplete MCPOrchestrator content could not be safely cleaned up.",
             cleanupOutcome?.reason || ""
           );
         } else {
@@ -943,7 +943,7 @@
       if (ownershipAcquired) {
         try {
           await sendToBackground({
-            type: "DEVPILOT_RELEASE_OWNERSHIP",
+            type: "MCPORCH_RELEASE_OWNERSHIP",
             ownerId: OWNER_ID,
           });
           if (loggedOwnership) {
@@ -960,7 +960,7 @@
   function handlePageHide() {
     if (!isExtensionContextValid()) return;
     sendToBackground({
-      type: "DEVPILOT_RELEASE_OWNERSHIP",
+      type: "MCPORCH_RELEASE_OWNERSHIP",
       ownerId: OWNER_ID,
     }).catch(() => {});
   }

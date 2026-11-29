@@ -6,12 +6,12 @@ from pathlib import Path
 from backend import cli
 
 
-class DevPilotCliTests(unittest.TestCase):
+class MCPOrchestratorCliTests(unittest.TestCase):
     def test_render_systemd_unit(self) -> None:
-        unit = cli.render_systemd_unit("/opt/venv/bin/python", Path("/srv/devpilot"), 18421, "tok123")
-        self.assertIn("WorkingDirectory=/srv/devpilot", unit)
-        self.assertIn("Environment=DEVPILOT_PORT=18421", unit)
-        self.assertIn("Environment=DEVPILOT_API_TOKEN=tok123", unit)
+        unit = cli.render_systemd_unit("/opt/venv/bin/python", Path("/srv/mcporchestrator"), 18421, "tok123")
+        self.assertIn("WorkingDirectory=/srv/mcporchestrator", unit)
+        self.assertIn("Environment=MCPORCH_PORT=18421", unit)
+        self.assertIn("Environment=MCPORCH_API_TOKEN=tok123", unit)
         self.assertIn("-m backend.cli start --port 18421", unit)
 
     def test_render_launchd_plist(self) -> None:
@@ -28,7 +28,7 @@ class DevPilotCliTests(unittest.TestCase):
         self.assertIn("<key>RunAtLoad</key>", plist)
 
     def test_render_windows_task_cmd(self) -> None:
-        cmd = cli.render_windows_task_cmd(r"C:\devpilot\.venv\Scripts\python.exe", Path(r"C:\devpilot"), 18421)
+        cmd = cli.render_windows_task_cmd(r"C:\mcporchestrator\.venv\Scripts\python.exe", Path(r"C:\mcporchestrator"), 18421)
         self.assertIn("-m backend.cli start --port 18421", cmd)
 
     def test_dry_run_install_and_uninstall(self) -> None:
