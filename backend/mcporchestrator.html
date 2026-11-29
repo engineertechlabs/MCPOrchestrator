@@ -1832,7 +1832,7 @@
     const $ = (id) => document.getElementById(id);
 
     function getToken() {
-      return localStorage.getItem(TOKEN_KEY) || "";
+      return sessionStorage.getItem(TOKEN_KEY) || "";
     }
 
     function authHeaders(extra = {}) {
@@ -1882,9 +1882,17 @@
       $("greetingText").textContent = g;
     }
 
-    function relTime(iso) {
-      if (!iso) return "-";
-      const diff = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    function relTime(val) {
+      if (val === null || val === undefined || val === "") return "-";
+      let ms;
+      if (typeof val === "number" || /^\d+(\.\d+)?$/.test(String(val))) {
+        const n = Number(val);
+        ms = n < 1e12 ? n * 1000 : n;
+      } else {
+        ms = new Date(val).getTime();
+      }
+      if (!Number.isFinite(ms)) return "-";
+      const diff = Math.max(0, Math.floor((Date.now() - ms) / 1000));
       if (diff < 60) return `${diff}s ago`;
       if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
       if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
@@ -1928,15 +1936,16 @@
     }
 
     function buildTaskRow(t, includeProject) {
+      const tid = String(t.id ?? t.task_id ?? "");
       const meta = classifyStatus(t.status);
-      const shortId = `T-${String(t.task_id || "").slice(0, 6)}`;
+      const shortId = tid ? `T-${tid.slice(0, 6)}` : "T-?";
       const retries = Number(t.retry_count ?? 0);
       const projTd = includeProject
         ? `<td class="path-cell" title="${escapeHtml(t.project_path || "-")}">${escapeHtml(t.project_path || "-")}</td>`
         : "";
       return `
         <tr>
-          <td class="task-id-cell" title="${escapeHtml(t.task_id)}">${escapeHtml(shortId)}</td>
+          <td class="task-id-cell" title="${escapeHtml(tid)}">${escapeHtml(shortId)}</td>
           <td class="task-title-cell" title="${escapeHtml(t.title)} (${escapeHtml(t.project_path || "")})">${escapeHtml(t.title)}</td>
           ${projTd}
           <td><span class="status-pill ${meta.cls}">${meta.icon} ${escapeHtml(meta.label)}</span></td>
@@ -1944,9 +1953,9 @@
           <td style="color:var(--muted);white-space:nowrap;">${relTime(t.updated_at || t.created_at)}</td>
           <td>
             <div class="row-actions">
-              <button class="mini-btn" data-inspect="${escapeHtml(t.task_id)}">Inspect</button>
-              <button class="mini-btn" data-reset="${escapeHtml(t.task_id)}" title="Reset bridge lease">Reset</button>
-              <button class="mini-btn danger" data-cancel="${escapeHtml(t.task_id)}" title="Cancel task">Cancel</button>
+              <button class="mini-btn" data-inspect="${escapeHtml(tid)}">Inspect</button>
+              <button class="mini-btn" data-reset="${escapeHtml(tid)}" title="Reset bridge lease">Reset</button>
+              <button class="mini-btn danger" data-cancel="${escapeHtml(tid)}" title="Cancel task">Cancel</button>
             </div>
           </td>
         </tr>
@@ -1983,7 +1992,7 @@
         const meta = classifyStatus(t.status);
         if (currentFilter !== "all" && meta.group !== currentFilter) return false;
         if (!query) return true;
-        return `${t.task_id} ${t.title} ${t.project_path || ""} ${t.status}`.toLowerCase().includes(query);
+        return `${t.id ?? t.task_id ?? ""} ${t.title} ${t.project_path || ""} ${t.status}`.toLowerCase().includes(query);
       });
 
       $("taskTableBody").innerHTML = filtered.length
@@ -2084,7 +2093,7 @@ Bridge & Agent Endpoints:
           apiFetch(`/tasks/${encodeURIComponent(taskId)}/events`),
         ]);
         $("inspectTitle").textContent = task.title || taskId;
-        $("inspectMeta").textContent = `ID: ${task.task_id} · Status: ${task.status} · Project: ${task.project_path || "-"}`;
+        $("inspectMeta").textContent = `ID: ${task.id ?? task.task_id ?? taskId} · Status: ${task.status} · Project: ${task.project_path || "-"}`;
         $("inspectPayload").textContent = JSON.stringify(task, null, 2);
         $("inspectEvents").textContent = JSON.stringify(events, null, 2);
       } catch (err) {
@@ -2094,6 +2103,11 @@ Bridge & Agent Endpoints:
     }
 
     async function submitTask({ title, project_path, objective, acceptance_criteria, msgEl, btnEl, resetFn }) {
+      if (!acceptance_criteria || !acceptance_criteria.length) {
+        msgEl.className = "form-msg err";
+        msgEl.textContent = "Please add at least one acceptance criterion.";
+        return;
+      }
       btnEl.disabled = true;
       msgEl.className = "form-msg";
       msgEl.textContent = "Queueing task...";
@@ -2265,12 +2279,14 @@ Bridge & Agent Endpoints:
 
     // Settings Page
     $("settingsSaveTokenBtn").addEventListener("click", async () => {
-      localStorage.setItem(TOKEN_KEY, $("settingsTokenInput").value.trim());
+      sessionStorage.setItem(TOKEN_KEY, $("settingsTokenInput").value.trim());
+      localStorage.removeItem(TOKEN_KEY);
       $("settingsMsg").className = "form-msg ok";
-      $("settingsMsg").textContent = "Token saved. Refreshing...";
+      $("settingsMsg").textContent = "Token saved for this browser session. Refreshing...";
       await refreshAll();
     });
     $("settingsClearTokenBtn").addEventListener("click", async () => {
+      sessionStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(TOKEN_KEY);
       $("settingsTokenInput").value = "";
       $("settingsMsg").className = "form-msg";
