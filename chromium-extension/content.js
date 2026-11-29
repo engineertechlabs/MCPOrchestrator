@@ -904,6 +904,13 @@
       }
 
       log("Queue item received.", `message_id=${message.message_id}`, `kind=${message.kind}`);
+      if (message.project_path) {
+        const prevProj = sessionStorage.getItem("mcporch_tab_project") || "";
+        if (prevProj && prevProj !== message.project_path) {
+          log("Switched project context.", `from=${prevProj}`, `to=${message.project_path}`);
+        }
+        sessionStorage.setItem("mcporch_tab_project", message.project_path);
+      }
       lifecycleStage = LIFECYCLE_STAGES.MESSAGE_RECEIVED;
 
       reportProgress(message, "inserting_prompt", 0, "Inserting prompt into Web AI composer");
@@ -1040,6 +1047,14 @@
   }
 
   window.addEventListener("pagehide", handlePageHide);
+
+  if (chrome?.runtime?.onMessage) {
+    chrome.runtime.onMessage.addListener(msg => {
+      if (msg?.type === "MCPORCH_WAKE_POLL" && !stopped && !busy) {
+        poll();
+      }
+    });
+  }
 
   pollTimer = setInterval(poll, POLL_INTERVAL_MS);
   lifecycleStage = LIFECYCLE_STAGES.READY;

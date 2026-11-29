@@ -256,6 +256,8 @@ class AgentReport(BaseModel):
     tests: str = Field(default="", max_length=20000)
     changed_files: list[str] = Field(default_factory=list, max_length=300)
     unresolved: list[str] = Field(default_factory=list, max_length=100)
+    exit_code: int | None = None
+    diff_summary: str = Field(default="", max_length=20000)
 
 
 class AgentHeartbeat(BaseModel):
@@ -443,6 +445,12 @@ def _build_task_snapshot(con: sqlite3.Connection, task_id: str) -> dict[str, Any
         (task_id,),
     ).fetchone()
     data["bridge_progress"] = dict(prog) if prog else None
+    followups = con.execute(
+        "SELECT id AS message_id, status, prompt, response, created_at, delivered_at, progress_updated_at "
+        "FROM bridge_queue WHERE task_id=? AND kind='followup' ORDER BY id",
+        (task_id,),
+    ).fetchall()
+    data["followups"] = [dict(r) for r in followups]
     return data
 
 
@@ -591,7 +599,7 @@ def bridge_next(worker_id: str = Query(default="chatgpt-extension", min_length=1
             (timestamp,),
         )
         row = con.execute(
-            "SELECT b.* FROM bridge_queue b "
+            "SELECT b.*, t.project_path FROM bridge_queue b "
             "JOIN tasks t ON t.id = b.task_id "
             "WHERE b.status='pending' AND ("
             "  (b.kind IN ('plan','verify') AND t.status IN ('planning','verifying')) "
@@ -611,6 +619,7 @@ def bridge_next(worker_id: str = Query(default="chatgpt-extension", min_length=1
               {"message_id": row["id"], "kind": row["kind"], "worker_id": worker_id})
     return {"message": {
         "message_id": row["id"], "task_id": row["task_id"], "kind": row["kind"],
+        "project_path": row["project_path"],
         "prompt": row["prompt"], "lease_token": token,
         "lease_expires_at": timestamp + BRIDGE_LEASE_SECONDS,
     }}

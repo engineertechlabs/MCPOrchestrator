@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "description": "Bridges the MCPOrchestrator local server with a ChatGPT conversation.",
   "permissions": [
-    "storage"
+    "storage",
+    "alarms"
   ],
   "host_permissions": [
     "https://chatgpt.com/*",

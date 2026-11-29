@@ -299,5 +299,24 @@
     }
   });
 
+  if (chrome?.alarms?.create && chrome?.alarms?.onAlarm) {
+    chrome.alarms.create("mcporch_wake_poll", { periodInMinutes: 1 });
+    chrome.alarms.onAlarm.addListener(async alarm => {
+      if (alarm?.name !== "mcporch_wake_poll") return;
+      const { paused } = await getConfig().catch(() => ({ paused: false }));
+      if (paused || !chrome?.tabs?.query || !chrome?.tabs?.sendMessage) return;
+      chrome.tabs.query(
+        { url: ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*"] },
+        tabs => {
+          for (const t of tabs || []) {
+            if (t?.id != null) {
+              chrome.tabs.sendMessage(t.id, { type: "MCPORCH_WAKE_POLL" }).catch(() => {});
+            }
+          }
+        }
+      );
+    });
+  }
+
   console.info(`[MCPOrchestrator] Background service worker v${VERSION} ready.`);
 })();

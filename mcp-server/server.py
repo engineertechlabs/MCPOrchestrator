@@ -5,7 +5,18 @@ from mcp.server.fastmcp import FastMCP
 
 BASE = (os.environ.get("MCPORCH_URL") or os.environ.get("MCPORCH_URL") or "http://127.0.0.1:18421").rstrip("/")
 API_TOKEN = (os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("MCPORCH_API_TOKEN") or "").strip()
-mcp = FastMCP("mcporchestrator")
+mcp = FastMCP(
+    "mcporchestrator",
+    instructions=(
+        "MCPOrchestrator connects you with a Web AI (ChatGPT/Claude/Gemini) for planning, follow-up Q&A, "
+        "and independent verification. Because Web AI replies can take longer than 20s on slow networks, "
+        "mcporch_wait_for_task and mcporch_ask_followup return in <=20s slices with live bridge_progress. "
+        "Whenever a tool returns still_working=True (timed_out=True), DO NOT abort or tell the user ChatGPT failed; "
+        "immediately call mcporch_wait_for_task again until done=True. "
+        "Use mcporch_ask_followup for multi-turn questions in the same task thread, and pass wait_for_verdict=True "
+        "(with exit_code and diff_summary) to mcporch_submit_result for closed-loop verification."
+    ),
+)
 
 
 def request(method: str, path: str, **kwargs):
@@ -144,18 +155,25 @@ def mcporch_submit_result(
     tests: str = "",
     changed_files: list[str] | None = None,
     unresolved: list[str] | None = None,
+    exit_code: int | None = None,
+    diff_summary: str = "",
     wait_for_verdict: bool = False,
     timeout_seconds: int = 20,
 ) -> dict:
-    """Submit implementation summary and test evidence for independent ChatGPT verification (optionally waiting a short slice for verdict)."""
-    res = request("POST", "/agent/report", json={
+    """Submit implementation summary and test evidence (with optional exit_code/diff_summary) for verification."""
+    payload: dict = {
         "task_id": task_id,
         "lease_token": lease_token,
         "summary": summary,
         "tests": tests,
         "changed_files": changed_files or [],
         "unresolved": unresolved or [],
-    })
+    }
+    if exit_code is not None:
+        payload["exit_code"] = exit_code
+    if diff_summary:
+        payload["diff_summary"] = diff_summary
+    res = request("POST", "/agent/report", json=payload)
     if not wait_for_verdict:
         return res
     waited = mcporch_wait_for_task(
