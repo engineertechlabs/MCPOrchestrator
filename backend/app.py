@@ -30,7 +30,7 @@ API_TOKEN = (os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("MCPORCH_API_
 BRIDGE_LEASE_SECONDS = 900
 AGENT_LEASE_SECONDS = 900
 
-app = FastAPI(title="MCPOrchestrator", version="1.1.0")
+app = FastAPI(title="MCPOrchestrator", version="1.1.2")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -436,7 +436,7 @@ def health():
     return {
         "ok": True,
         "service": "mcporchestrator",
-        "version": "1.1.0",
+        "version": "1.1.2",
         "auth_required": bool(token),
     }
 

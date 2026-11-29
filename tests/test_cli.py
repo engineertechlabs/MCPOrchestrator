@@ -37,12 +37,20 @@ class MCPOrchestratorCliTests(unittest.TestCase):
 
     def test_setup_exports_extensions(self) -> None:
         import tempfile
+        from unittest import mock
 
         with tempfile.TemporaryDirectory() as tmp:
-            rc = cli.main(["setup", "--out", tmp])
-            self.assertEqual(rc, 0)
-            self.assertTrue((Path(tmp) / "chromium" / "manifest.json").exists())
-            self.assertTrue((Path(tmp) / "firefox" / "manifest.json").exists())
+            with mock.patch.object(cli.webbrowser, "open") as open_mock:
+                rc = cli.main(["setup", "--out", tmp])
+                self.assertEqual(rc, 0)
+                open_mock.assert_called_once_with("https://pypi.org/project/mcporch/", new=2)
+                self.assertTrue((Path(tmp) / "chromium" / "manifest.json").exists())
+                self.assertTrue((Path(tmp) / "firefox" / "manifest.json").exists())
+
+            with mock.patch.object(cli.webbrowser, "open") as open_mock2:
+                rc2 = cli.main(["setup", "--out", tmp, "--no-browser"])
+                self.assertEqual(rc2, 0)
+                open_mock2.assert_not_called()
 
 
 if __name__ == "__main__":

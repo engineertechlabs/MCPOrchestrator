@@ -9,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import webbrowser
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
@@ -331,9 +332,16 @@ def cmd_setup(args: argparse.Namespace) -> int:
 4. OPEN A WEB AI TAB:
    Log in to https://chatgpt.com, https://claude.ai, or https://gemini.google.com
    and keep the tab open while your coding agent works.
+
+Guide: https://pypi.org/project/mcporch/
 ====================================================================
 """
     print(banner)
+    if not getattr(args, "no_browser", False):
+        try:
+            webbrowser.open("https://pypi.org/project/mcporch/", new=2)
+        except Exception:
+            pass
     return 0
 
 
@@ -343,6 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_setup = sub.add_parser("setup", help="Extract browser extensions and print full setup instructions")
     p_setup.add_argument("--out", default="~/.mcporchestrator/extensions", help="Directory to extract browser extensions")
+    p_setup.add_argument("--no-browser", action="store_true", help="Do not auto-open the PyPI setup guide")
     p_setup.set_defaults(func=cmd_setup)
 
     p_start = sub.add_parser("start", help="Start the MCPOrchestrator FastAPI server")
@@ -378,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if not hasattr(args, "func"):
-        return cmd_setup(argparse.Namespace(out="~/.mcporchestrator/extensions"))
+        return cmd_setup(argparse.Namespace(out="~/.mcporchestrator/extensions", no_browser=False))
     return int(args.func(args))
 
 
