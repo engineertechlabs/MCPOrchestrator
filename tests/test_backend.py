@@ -265,6 +265,85 @@ class MCPOrchestratorBackendTests(unittest.TestCase):
                 200,
             )
 
+    def test_progress_followup_history_and_stalled_recovery(self) -> None:
+        task_id = self._create_sample_task()
+
+        # Lease planning prompt and report live progress
+        msg = self.client.get("/bridge/next").json()["message"]
+        self.assertEqual(msg["project_path"], "/tmp/example")
+        prog = self.client.post(
+            "/bridge/progress",
+            json={
+                "message_id": msg["message_id"],
+                "task_id": task_id,
+                "lease_token": msg["lease_token"],
+                "stage": "generating",
+                "chars": 420,
+                "detail": "420 chars (8s elapsed)",
+            },
+        )
+        self.assertEqual(prog.status_code, 200)
+
+        snap = self.client.get(f"/tasks/{task_id}").json()
+        self.assertEqual(snap["bridge_progress"]["progress_stage"], "generating")
+        self.assertEqual(snap["bridge_progress"]["progress_chars"], 420)
+
+        # Simulate stalled response -> first stall requeues immediately
+        stalled = self.client.post(
+            "/bridge/stalled",
+            json={
+                "message_id": msg["message_id"],
+                "task_id": task_id,
+                "lease_token": msg["lease_token"],
+                "reason": "Web AI error banner detected",
+            },
+        )
+        self.assertEqual(stalled.status_code, 200)
+        self.assertEqual(stalled.json()["action"], "requeued")
+
+        # Re-lease and submit plan
+        msg2 = self.client.get("/bridge/next").json()["message"]
+        self.assertEqual(msg2["message_id"], msg["message_id"])
+        self.assertEqual(
+            self.client.post(
+                "/bridge/response",
+                json={
+                    "message_id": msg2["message_id"],
+                    "task_id": task_id,
+                    "kind": "plan",
+                    "lease_token": msg2["lease_token"],
+                    "response": "1. Plan ready.",
+                },
+            ).status_code,
+            200,
+        )
+
+        # Queue a follow-up question and verify full followups history
+        fu = self.client.post(
+            f"/tasks/{task_id}/followup",
+            json={"question": "Should we use JWT or sessions?", "context": "Auth module"},
+        )
+        self.assertEqual(fu.status_code, 200)
+        fu_msg = self.client.get("/bridge/next").json()["message"]
+        self.assertEqual(fu_msg["kind"], "followup")
+        self.assertEqual(
+            self.client.post(
+                "/bridge/response",
+                json={
+                    "message_id": fu_msg["message_id"],
+                    "task_id": task_id,
+                    "kind": "followup",
+                    "lease_token": fu_msg["lease_token"],
+                    "response": "Use short-lived JWT access tokens.",
+                },
+            ).status_code,
+            200,
+        )
+        snap2 = self.client.get(f"/tasks/{task_id}").json()
+        self.assertEqual(snap2["followup_response"], "Use short-lived JWT access tokens.")
+        self.assertEqual(len(snap2["followups"]), 1)
+        self.assertEqual(snap2["followups"][0]["response"], "Use short-lived JWT access tokens.")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1807,6 +1807,14 @@
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;">
         <div>
+          <div class="field-label" style="margin-bottom:5px;">Send Follow-Up to Web AI</div>
+          <div class="criteria-row">
+            <input id="inspectFollowupInput" class="input" type="text" placeholder="Ask a follow-up question in this task's active Web AI thread..." />
+            <button type="button" id="inspectFollowupBtn" class="btn-primary">Send</button>
+          </div>
+          <div id="inspectFollowupMsg" class="form-msg" style="margin-top:5px;"></div>
+        </div>
+        <div>
           <div class="field-label" style="margin-bottom:5px;">Task Payload</div>
           <pre id="inspectPayload"></pre>
         </div>
@@ -1830,6 +1838,7 @@
     let pageCriteriaItems = [];
     let pollTimer = null;
     let activeStream = null;
+    let inspectedTaskId = null;
 
     const $ = (id) => document.getElementById(id);
 
@@ -2092,6 +2101,8 @@ Bridge & Agent Endpoints:
     }
 
     async function inspectTask(taskId) {
+      inspectedTaskId = taskId;
+      $("inspectFollowupMsg").textContent = "";
       if (activeStream) {
         activeStream.close();
         activeStream = null;
@@ -2324,6 +2335,35 @@ Bridge & Agent Endpoints:
     });
 
     $("closeInspectBtn").addEventListener("click", closeInspectModal);
+    $("inspectFollowupBtn").addEventListener("click", async () => {
+      if (!inspectedTaskId) return;
+      const question = $("inspectFollowupInput").value.trim();
+      const msgEl = $("inspectFollowupMsg");
+      if (question.length < 3) {
+        msgEl.className = "form-msg err";
+        msgEl.textContent = "Please enter at least 3 characters.";
+        return;
+      }
+      $("inspectFollowupBtn").disabled = true;
+      msgEl.className = "form-msg";
+      msgEl.textContent = "Queueing follow-up...";
+      try {
+        await apiFetch(`/tasks/${encodeURIComponent(inspectedTaskId)}/followup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        $("inspectFollowupInput").value = "";
+        msgEl.className = "form-msg ok";
+        msgEl.textContent = "Follow-up queued for Web AI.";
+        await inspectTask(inspectedTaskId);
+      } catch (err) {
+        msgEl.className = "form-msg err";
+        msgEl.textContent = err.message;
+      } finally {
+        $("inspectFollowupBtn").disabled = false;
+      }
+    });
     $("refreshBtn").addEventListener("click", refreshAll);
 
     // Init

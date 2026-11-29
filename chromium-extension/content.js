@@ -1010,6 +1010,21 @@
             "Preserving queue lease because incomplete MCPOrchestrator content could not be safely cleaned up.",
             cleanupOutcome?.reason || ""
           );
+        } else if (/stalled|error banner|timed out waiting/i.test(reason)) {
+          try {
+            await sendToBackground({
+              type: "MCPORCH_BRIDGE_STALLED",
+              payload: {
+                message_id: activeMessage.message_id,
+                task_id: activeMessage.task_id,
+                lease_token: activeMessage.lease_token,
+                reason: String(reason).slice(0, 1000),
+              },
+            });
+            log("Reported stalled response for immediate recovery.", `message_id=${activeMessage.message_id}`);
+          } catch (stallErr) {
+            reportError(stallErr);
+          }
         } else {
           warn(
             "Preserving queue lease after submission attempt to avoid duplicate prompt delivery."

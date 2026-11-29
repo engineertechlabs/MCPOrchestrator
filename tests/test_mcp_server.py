@@ -71,6 +71,32 @@ class McpServerToolTests(unittest.TestCase):
             self.assertFalse(res["timed_out"])
             self.assertEqual(res["task"]["status"], "agent_pending")
 
+    def test_wait_slice_still_working_and_ask_followup(self) -> None:
+        progress = {"progress_stage": "generating", "progress_chars": 310}
+        with mock.patch.object(
+            server,
+            "request",
+            return_value={"id": "t-1", "status": "planning", "bridge_progress": progress},
+        ), mock.patch.object(server.time, "sleep"), mock.patch.object(
+            server.time, "monotonic", side_effect=[0.0, 21.0]
+        ):
+            res = server.mcporch_wait_for_task("t-1", timeout_seconds=20, poll_interval_seconds=1.0)
+            self.assertTrue(res["timed_out"])
+            self.assertTrue(res["still_working"])
+            self.assertEqual(res["bridge_progress"]["progress_chars"], 310)
+
+        with mock.patch.object(
+            server,
+            "request",
+            side_effect=[
+                {"ok": True, "message_id": 5},
+                {"id": "t-1", "followup_response": "Use async httpx."},
+            ],
+        ), mock.patch.object(server.time, "sleep"):
+            ans = server.mcporch_ask_followup("t-1", "Async or sync?", wait_for_reply=True, timeout_seconds=10)
+            self.assertTrue(ans["done"])
+            self.assertEqual(ans["reply"], "Use async httpx.")
+
 
 if __name__ == "__main__":
     unittest.main()

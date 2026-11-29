@@ -234,6 +234,16 @@
       return true;
     }
 
+    if (message.type === "MCPORCH_BRIDGE_STALLED") {
+      apiRequest("/bridge/stalled", {
+        method: "POST",
+        body: JSON.stringify(message.payload || {}),
+      })
+        .then(data => sendResponse({ ok: true, data }))
+        .catch(error => sendError(sendResponse, error));
+      return true;
+    }
+
     if (message.type === "MCPORCH_BRIDGE_PROGRESS") {
       apiRequest("/bridge/progress", {
         method: "POST",

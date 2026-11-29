@@ -278,6 +278,13 @@ class BridgeProgress(BaseModel):
     detail: str = Field(default="", max_length=500)
 
 
+class BridgeStalled(BaseModel):
+    message_id: int
+    task_id: str
+    lease_token: str = Field(min_length=16, max_length=128)
+    reason: str = Field(default="Web AI response stalled in browser", max_length=1000)
+
+
 class TaskFollowup(BaseModel):
     question: str = Field(min_length=3, max_length=12000)
     context: str = Field(default="", max_length=12000)
@@ -642,6 +649,42 @@ def bridge_progress(body: BridgeProgress):
         )
         con.execute("UPDATE tasks SET updated_at=? WHERE id=?", (timestamp, body.task_id))
     return {"ok": True, "stage": body.stage, "chars": body.chars}
+
+
+@app.post("/bridge/stalled", dependencies=[Depends(require_api_token)])
+def bridge_stalled(body: BridgeStalled):
+    timestamp = now()
+    with db(write=True) as con:
+        row = con.execute(
+            "SELECT * FROM bridge_queue WHERE id=? AND task_id=? AND status='delivered'",
+            (body.message_id, body.task_id),
+        ).fetchone()
+        if not row or not secrets.compare_digest(row["lease_token"] or "", body.lease_token):
+            raise HTTPException(409, "Lease is invalid, expired, or already completed.")
+        attempts = int(row["attempts"] or 0)
+        if attempts < MAX_RETRIES:
+            con.execute(
+                "UPDATE bridge_queue SET status='pending',lease_token=NULL,lease_expires_at=NULL,worker_id=NULL,"
+                "progress_stage='stalled',progress_detail=?,progress_updated_at=? WHERE id=?",
+                (body.reason[:500], timestamp, body.message_id),
+            )
+            con.execute(
+                "UPDATE tasks SET last_error=?, updated_at=? WHERE id=?",
+                (body.reason[:1000], timestamp, body.task_id),
+            )
+            event(con, body.task_id, "bridge_stalled_requeued", {"message_id": body.message_id, "attempts": attempts, "reason": body.reason})
+            return {"ok": True, "action": "requeued", "attempts": attempts}
+        con.execute(
+            "UPDATE bridge_queue SET status='failed',lease_token=NULL,lease_expires_at=NULL,worker_id=NULL,"
+            "progress_stage='stalled',progress_detail=?,progress_updated_at=? WHERE id=?",
+            (body.reason[:500], timestamp, body.message_id),
+        )
+        con.execute(
+            "UPDATE tasks SET status='manual_review', last_error=?, updated_at=? WHERE id=?",
+            (body.reason[:1000], timestamp, body.task_id),
+        )
+        event(con, body.task_id, "bridge_stalled_manual_review", {"message_id": body.message_id, "attempts": attempts, "reason": body.reason})
+        return {"ok": True, "action": "manual_review", "attempts": attempts}
 
 
 @app.post("/bridge/release", dependencies=[Depends(require_api_token)])
