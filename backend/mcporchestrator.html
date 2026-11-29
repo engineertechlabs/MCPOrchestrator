@@ -1,0 +1,2267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MCPOrchestrator</title>
+  <style>
+    :root {
+      --bg-0: #050912;
+      --bg-1: #09101f;
+      --panel: rgba(13, 21, 38, 0.86);
+      --panel-solid: #0c1426;
+      --panel-soft: rgba(17, 27, 48, 0.72);
+      --border: rgba(74, 114, 179, 0.2);
+      --border-strong: rgba(56, 189, 248, 0.34);
+      --text: #eef4ff;
+      --muted: #8a9bb8;
+      --muted-2: #5b6d8c;
+      --blue: #3b82f6;
+      --cyan: #22d3ee;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --shadow: 0 18px 42px rgba(2, 6, 18, 0.55);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 440px at 72% -4%, rgba(37, 99, 235, 0.22), transparent 60%),
+        radial-gradient(620px 380px at 12% 100%, rgba(14, 165, 233, 0.12), transparent 62%),
+        linear-gradient(180deg, #070d1a 0%, #050912 100%);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px 16px;
+      background: linear-gradient(180deg, rgba(10, 17, 32, 0.98) 0%, rgba(6, 10, 20, 0.99) 100%);
+      border-right: 1px solid rgba(74, 114, 179, 0.16);
+      overflow: hidden;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 6px 18px;
+      cursor: pointer;
+    }
+
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 22px rgba(37, 99, 235, 0.45);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #a6b7d4;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.16s ease;
+    }
+
+    .nav-btn:hover {
+      background: rgba(30, 58, 138, 0.18);
+      color: var(--text);
+    }
+
+    .nav-btn.active {
+      background: linear-gradient(90deg, rgba(37, 99, 235, 0.34), rgba(14, 165, 233, 0.14));
+      border-color: rgba(56, 189, 248, 0.32);
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px rgba(2, 132, 199, 0.15);
+    }
+
+    .nav-btn svg {
+      width: 16px;
+      height: 16px;
+      opacity: 0.88;
+      flex-shrink: 0;
+    }
+
+    .nav-divider {
+      height: 1px;
+      background: rgba(74, 114, 179, 0.16);
+      margin: 12px 6px;
+    }
+
+    .sidebar-spacer { flex: 1; }
+
+    .sidebar-wave {
+      position: relative;
+      height: 76px;
+      margin: 0 -14px -8px;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+
+    .sidebar-footer {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 8px 2px;
+      border-top: 1px solid rgba(74, 114, 179, 0.16);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .sidebar-footer-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .running-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #4ade80;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.28);
+    }
+
+    .footer-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .footer-icon-link {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      text-decoration: none;
+      border: 1px solid transparent;
+      background: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .footer-icon-link:hover {
+      color: var(--text);
+      background: rgba(56, 189, 248, 0.1);
+      border-color: rgba(56, 189, 248, 0.22);
+    }
+
+    /* Main Area */
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: 58px;
+      padding: 0 26px;
+      background: rgba(7, 13, 26, 0.82);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(74, 114, 179, 0.15);
+    }
+
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: min(410px, 100%);
+    }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 12px;
+      width: 15px;
+      height: 15px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 58px 0 36px;
+      border-radius: 10px;
+      border: 1px solid rgba(74, 114, 179, 0.22);
+      background: rgba(12, 20, 38, 0.88);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    }
+
+    .search-kbd {
+      position: absolute;
+      right: 10px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #7ee787;
+      background: rgba(20, 42, 34, 0.68);
+      border: 1px solid rgba(34, 197, 94, 0.28);
+    }
+
+    .status-chip.offline {
+      color: #fca5a5;
+      background: rgba(69, 10, 10, 0.55);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.9);
+      flex-shrink: 0;
+    }
+
+    .dot.offline {
+      background: var(--red);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.9);
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(74, 114, 179, 0.22);
+      background: rgba(13, 21, 38, 0.85);
+      color: #c3d2ec;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #ffffff;
+      background: rgba(23, 37, 68, 0.9);
+    }
+
+    /* Full-width content */
+    .content {
+      width: 100%;
+      padding: 18px 26px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Page switching */
+    .page-view {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .page-view.active {
+      display: flex;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .page-sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 10px 6px 4px;
+      min-height: 118px;
+    }
+
+    .hero-left {
+      position: relative;
+      z-index: 2;
+      max-width: 740px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.028em;
+      line-height: 1.18;
+    }
+
+    .hero-title .accent {
+      background: linear-gradient(90deg, #93c5fd 0%, #38bdf8 55%, #60a5fa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-sub {
+      margin: 6px 0 14px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .hero-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #d5e2f7;
+      background: rgba(15, 25, 46, 0.85);
+      border: 1px solid rgba(74, 114, 179, 0.24);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .hero-visual {
+      position: relative;
+      width: 340px;
+      height: 122px;
+      flex-shrink: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 16px;
+      border-radius: 15px;
+      background: linear-gradient(180deg, rgba(15, 24, 44, 0.9) 0%, rgba(10, 17, 32, 0.94) 100%);
+      border: 1px solid rgba(74, 114, 179, 0.22);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .kpi-left {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-width: 0;
+    }
+
+    .kpi-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .kpi-icon.blue { background: rgba(59, 130, 246, 0.16); border: 1px solid rgba(59, 130, 246, 0.32); color: #60a5fa; }
+    .kpi-icon.green { background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.3); color: #4ade80; }
+    .kpi-icon.amber { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.32); color: #fbbf24; }
+    .kpi-icon.red { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.32); color: #f87171; }
+
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin-top: 2px; }
+    .kpi-sub { font-size: 11.5px; margin-top: 3px; color: var(--muted); }
+    .kpi-sub.good { color: #4ade80; }
+    .kpi-sub.warn { color: #fbbf24; }
+    .kpi-sub.bad { color: #f87171; }
+
+    .spark { width: 78px; height: 36px; flex-shrink: 0; }
+
+    /* Bento & Cards */
+    .bento {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 338px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .left-col, .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(14, 22, 41, 0.92) 0%, rgba(10, 16, 30, 0.96) 100%);
+      border: 1px solid rgba(74, 114, 179, 0.22);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .card-badge-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.34), rgba(14, 165, 233, 0.22));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      display: grid;
+      place-items: center;
+      color: #7dd3fc;
+      flex-shrink: 0;
+    }
+
+    .card-title { margin: 0; font-size: 15.5px; font-weight: 650; letter-spacing: -0.01em; }
+    .card-sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+    .mode-switch {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(7, 12, 24, 0.85);
+      border: 1px solid rgba(74, 114, 179, 0.22);
+      gap: 3px;
+    }
+
+    .mode-pill {
+      padding: 5px 11px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mode-pill.active {
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+
+    /* Form Controls */
+    .form-rows { display: flex; flex-direction: column; gap: 11px; }
+    .form-split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    .inline-field {
+      display: grid;
+      grid-template-columns: 78px minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+    }
+
+    .inline-field.wide-label { grid-template-columns: 126px minmax(0, 1fr); }
+    .inline-field.top-align { align-items: start; }
+    .inline-field.top-align .field-label { padding-top: 9px; }
+
+    .field-label { font-size: 12.5px; font-weight: 600; color: #c8d6ee; white-space: nowrap; }
+    .req { color: #38bdf8; }
+
+    .input, .textarea, .select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(74, 114, 179, 0.24);
+      background: rgba(7, 12, 24, 0.86);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: rgba(56, 189, 248, 0.58);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    }
+
+    .textarea { min-height: 76px; resize: vertical; line-height: 1.45; }
+    .textarea-wrap { position: relative; }
+
+    .char-count {
+      position: absolute;
+      right: 10px;
+      bottom: 8px;
+      font-size: 11px;
+      color: var(--muted-2);
+      pointer-events: none;
+    }
+
+    .criteria-row { display: flex; align-items: center; gap: 8px; }
+
+    .btn-ghost {
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(74, 114, 179, 0.26);
+      background: rgba(15, 25, 46, 0.85);
+      color: #d6e3f8;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(24, 40, 72, 0.92);
+    }
+
+    .btn-primary {
+      height: 36px;
+      padding: 0 18px;
+      border-radius: 10px;
+      border: 1px solid rgba(96, 165, 250, 0.55);
+      background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.38);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 26px rgba(14, 165, 233, 0.48);
+    }
+
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .chip-list:empty { display: none; }
+
+    .criterion-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      background: rgba(37, 99, 235, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #bae6fd;
+    }
+
+    .criterion-chip button {
+      border: none;
+      background: transparent;
+      color: #93c5fd;
+      cursor: pointer;
+      padding: 0;
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .project-quick-chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(74, 114, 179, 0.28);
+      background: rgba(11, 20, 38, 0.85);
+      color: #a8c0e6;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .project-quick-chip:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #fff;
+    }
+
+    .form-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .form-msg { font-size: 12px; color: var(--muted); }
+    .form-msg.err { color: #fca5a5; }
+    .form-msg.ok { color: #86efac; }
+    .action-btns { display: flex; align-items: center; gap: 9px; margin-left: auto; }
+
+    /* Table & Filters */
+    .filter-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+
+    .filter-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(74, 114, 179, 0.22);
+      background: rgba(8, 14, 28, 0.72);
+      color: #a9bbd8;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-tab.active {
+      background: rgba(37, 99, 235, 0.28);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #ffffff;
+    }
+
+    .tab-count {
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #dce7fa;
+    }
+
+    .table-wrap { overflow-x: auto; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; }
+
+    th {
+      text-align: left;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(74, 114, 179, 0.18);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 10px;
+      font-size: 12.8px;
+      border-bottom: 1px solid rgba(74, 114, 179, 0.11);
+      vertical-align: middle;
+    }
+
+    tbody tr:hover { background: rgba(30, 58, 138, 0.12); }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .task-id-cell {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: #8ea4c8;
+      white-space: nowrap;
+    }
+
+    .task-title-cell {
+      font-weight: 600;
+      color: #eef4ff;
+      max-width: 320px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .path-cell {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--muted);
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .st-complete { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.32); color: #4ade80; }
+    .st-running { background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.34); color: #38bdf8; }
+    .st-review { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.34); color: #fbbf24; }
+    .st-failed { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.34); color: #f87171; }
+    .st-queued { background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(148, 163, 184, 0.28); color: #cbd5e1; }
+
+    .row-actions { display: inline-flex; align-items: center; gap: 5px; }
+
+    .mini-btn {
+      height: 27px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid rgba(74, 114, 179, 0.24);
+      background: rgba(15, 25, 46, 0.85);
+      color: #cfe0fa;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .mini-btn:hover { border-color: rgba(56, 189, 248, 0.45); color: #ffffff; }
+    .mini-btn.danger:hover { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; background: rgba(127, 29, 29, 0.32); }
+
+    /* Right Rail & Info Cards */
+    .rail-head-meta { font-size: 12px; font-weight: 600; color: #4ade80; }
+    .agent-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .agent-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: rgba(8, 14, 28, 0.78);
+      border: 1px solid rgba(74, 114, 179, 0.18);
+    }
+
+    .agent-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+    .agent-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: rgba(37, 99, 235, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      display: grid;
+      place-items: center;
+      color: #93c5fd;
+      flex-shrink: 0;
+    }
+
+    .agent-name { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+
+    .role-tag {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(59, 130, 246, 0.32);
+      color: #93c5fd;
+    }
+
+    .agent-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .online-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #4ade80;
+      white-space: nowrap;
+    }
+
+    .health-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+
+    .health-tile {
+      padding: 10px 10px;
+      border-radius: 11px;
+      background: rgba(8, 14, 28, 0.78);
+      border: 1px solid rgba(74, 114, 179, 0.18);
+    }
+
+    .health-k { font-size: 11px; color: var(--muted); }
+    .health-v { margin-top: 4px; font-size: 12.5px; font-weight: 650; color: #4ade80; }
+
+    .activity-list { display: flex; flex-direction: column; gap: 10px; }
+    .activity-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.3px; }
+    .activity-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .activity-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #dce7fa; }
+    .activity-time { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+    }
+
+    .tool-card {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(8, 14, 28, 0.78);
+      border: 1px solid rgba(74, 114, 179, 0.18);
+    }
+
+    .tool-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #7dd3fc;
+    }
+
+    .tool-desc {
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 6, 16, 0.75);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: min(760px, 100%);
+      max-height: 86vh;
+      overflow: auto;
+      background: #0b1324;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(74, 114, 179, 0.18);
+      margin-bottom: 14px;
+    }
+
+    pre {
+      margin: 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #060b16;
+      border: 1px solid rgba(74, 114, 179, 0.18);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 1220px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .bento, .grid-2 { grid-template-columns: 1fr; }
+      .hero-visual { display: none; }
+    }
+
+    @media (max-width: 820px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .form-split { grid-template-columns: 1fr; }
+      .inline-field, .inline-field.wide-label { grid-template-columns: 1fr; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand" id="brandHomeBtn" title="Go to Dashboard">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L20 6.5V17.5L12 22L4 17.5V6.5L12 2Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M12 22V12M12 12L20 6.5M12 12L4 6.5" stroke="#bae6fd" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">MCPOrchestrator</div>
+          <div class="brand-sub">AI Agent Orchestration via MCP</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary">
+        <button class="nav-btn active" data-page="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          Dashboard
+        </button>
+        <button class="nav-btn" data-page="tasks">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
+          Tasks
+        </button>
+        <button class="nav-btn" data-page="agents">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M15 19c0-2.2 1.8-4 4-4"/></svg>
+          Agents
+        </button>
+        <button class="nav-btn" data-page="new-task">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          New Task
+        </button>
+        <button class="nav-btn" data-page="activity">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+          Activity
+        </button>
+
+        <div class="nav-divider"></div>
+
+        <button class="nav-btn" data-page="api-mcp">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13 7l-2 10"/></svg>
+          API &amp; MCP
+        </button>
+        <button class="nav-btn" data-page="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </button>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="sidebar-wave" aria-hidden="true">
+        <svg viewBox="0 0 224 76" width="100%" height="100%" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="sideWaveG" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.1"/>
+              <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.65"/>
+              <stop offset="100%" stop-color="#2563eb" stop-opacity="0.05"/>
+            </linearGradient>
+          </defs>
+          <path d="M0 54 C45 26, 98 68, 152 38 C184 20, 206 30, 224 18" fill="none" stroke="url(#sideWaveG)" stroke-width="1.6"/>
+          <path d="M0 62 C55 34, 112 72, 166 44 C194 30, 210 38, 224 28" fill="none" stroke="url(#sideWaveG)" stroke-width="1" opacity="0.65"/>
+          <path d="M0 70 C62 42, 122 76, 178 52 C202 41, 214 48, 224 40" fill="none" stroke="url(#sideWaveG)" stroke-width="0.9" opacity="0.4"/>
+        </svg>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-left">
+          <span id="versionLabel">v1.1.0</span>
+          <span class="running-pill"><span class="dot"></span>Running</span>
+        </div>
+        <div class="footer-icons">
+          <a class="footer-icon-link" href="https://github.com/engineertechlabs/MCPOrchestrator" target="_blank" rel="noreferrer" title="GitHub Repository">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
+          </a>
+          <button class="footer-icon-link" data-jump-page="api-mcp" title="API & MCP Docs">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main">
+      <header class="topbar">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+          <input id="searchInput" class="search-input" type="text" placeholder="Search tasks, agents, projects..." />
+          <span class="search-kbd">Ctrl + K</span>
+        </div>
+
+        <div class="topbar-right">
+          <div id="serverStatusChip" class="status-chip">
+            <span id="serverStatusDot" class="dot"></span>
+            <span id="serverStatusText">MCP Server Online</span>
+          </div>
+          <button id="refreshBtn" class="icon-btn" title="Refresh Dashboard">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          </button>
+          <button class="icon-btn" data-jump-page="settings" title="API Token & Settings">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 1 4 4v2h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1V6a4 4 0 0 1 4-4z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- PAGE 1: DASHBOARD -->
+        <section class="page-view active" data-page="dashboard">
+          <section class="hero">
+            <div class="hero-left">
+              <h1 class="hero-title"><span id="greetingText">Good Evening</span>, <span class="accent">Orchestrator</span> <span aria-hidden="true">👋</span></h1>
+              <p class="hero-sub">Orchestrate AI agents, delegate tasks, and verify results with MCP.</p>
+              <div class="hero-pills">
+                <span class="hero-pill">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  ChatGPT &harr; Agents
+                </span>
+                <span class="hero-pill">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                  Per-Project Queue
+                </span>
+                <span class="hero-pill">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+                  Independent Verification
+                </span>
+              </div>
+            </div>
+
+            <div class="hero-visual" aria-hidden="true">
+              <svg viewBox="0 0 340 122" width="340" height="122" fill="none">
+                <defs>
+                  <radialGradient id="heroGlow" cx="68%" cy="46%" r="48%">
+                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>
+                    <stop offset="55%" stop-color="#2563eb" stop-opacity="0.14"/>
+                    <stop offset="100%" stop-color="#050912" stop-opacity="0"/>
+                  </radialGradient>
+                  <linearGradient id="waveLine" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0"/>
+                    <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.72"/>
+                    <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.12"/>
+                  </linearGradient>
+                  <linearGradient id="cubeTop" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#38bdf8"/>
+                    <stop offset="100%" stop-color="#1d4ed8"/>
+                  </linearGradient>
+                  <linearGradient id="cubeLeft" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1e40af"/>
+                    <stop offset="100%" stop-color="#0b1530"/>
+                  </linearGradient>
+                  <linearGradient id="cubeRight" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#2563eb"/>
+                    <stop offset="100%" stop-color="#0f1f44"/>
+                  </linearGradient>
+                </defs>
+                <rect x="0" y="0" width="340" height="122" fill="url(#heroGlow)"/>
+                <path d="M0 95 C75 62, 130 105, 200 72 C250 48, 295 65, 340 42" stroke="url(#waveLine)" stroke-width="1.5"/>
+                <path d="M20 106 C95 72, 150 110, 225 80 C272 60, 305 74, 340 54" stroke="url(#waveLine)" stroke-width="1" opacity="0.65"/>
+                <path d="M40 116 C110 86, 168 118, 245 89 C286 74, 314 84, 340 68" stroke="url(#waveLine)" stroke-width="0.9" opacity="0.4"/>
+                <polygon points="236,78 296,101 236,120 176,101" fill="#0d1b38" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1"/>
+                <polygon points="236,72 286,91 236,108 186,91" fill="#132750" stroke="#60a5fa" stroke-opacity="0.48" stroke-width="1.2"/>
+                <polygon points="236,20 278,40 236,60 194,40" fill="url(#cubeTop)" stroke="#7dd3fc" stroke-opacity="0.7" stroke-width="1"/>
+                <polygon points="194,40 236,60 236,96 194,76" fill="url(#cubeLeft)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1"/>
+                <polygon points="278,40 236,60 236,96 278,76" fill="url(#cubeRight)" stroke="#60a5fa" stroke-opacity="0.55" stroke-width="1"/>
+                <path d="M236 29L252 37L236 45L220 37L236 29Z" stroke="#e0f2fe" stroke-width="1.6" fill="none"/>
+              </svg>
+            </div>
+          </section>
+
+          <section class="kpi-grid" aria-label="Metrics">
+            <div class="kpi-card">
+              <div class="kpi-left">
+                <div class="kpi-icon blue">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
+                </div>
+                <div>
+                  <div class="kpi-label">Total Tasks</div>
+                  <div class="kpi-val" id="kpiTotal">0</div>
+                  <div class="kpi-sub good" id="kpiTotalSub">Recorded queue</div>
+                </div>
+              </div>
+              <svg class="spark" viewBox="0 0 80 36">
+                <defs><linearGradient id="spBlue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity="0.4"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs>
+                <path d="M2 27 C14 25, 22 18, 34 21 C46 24, 58 10, 78 13 L78 35 L2 35 Z" fill="url(#spBlue)"/>
+                <path d="M2 27 C14 25, 22 18, 34 21 C46 24, 58 10, 78 13" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-left">
+                <div class="kpi-icon green">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+                </div>
+                <div>
+                  <div class="kpi-label">Completed</div>
+                  <div class="kpi-val" id="kpiDone">0</div>
+                  <div class="kpi-sub good" id="kpiDoneSub">0% success</div>
+                </div>
+              </div>
+              <svg class="spark" viewBox="0 0 80 36">
+                <defs><linearGradient id="spGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22c55e" stop-opacity="0.38"/><stop offset="100%" stop-color="#22c55e" stop-opacity="0"/></linearGradient></defs>
+                <path d="M2 29 C16 28, 28 21, 42 19 C54 17, 65 9, 78 10 L78 35 L2 35 Z" fill="url(#spGreen)"/>
+                <path d="M2 29 C16 28, 28 21, 42 19 C54 17, 65 9, 78 10" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-left">
+                <div class="kpi-icon amber">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </div>
+                <div>
+                  <div class="kpi-label">In Review</div>
+                  <div class="kpi-val" id="kpiReview">0</div>
+                  <div class="kpi-sub warn" id="kpiReviewSub">0% active</div>
+                </div>
+              </div>
+              <svg class="spark" viewBox="0 0 80 36">
+                <defs><linearGradient id="spAmber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity="0.36"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/></linearGradient></defs>
+                <path d="M2 24 C16 27, 30 26, 44 16 C56 9, 68 20, 78 21 L78 35 L2 35 Z" fill="url(#spAmber)"/>
+                <path d="M2 24 C16 27, 30 26, 44 16 C56 9, 68 20, 78 21" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-left">
+                <div class="kpi-icon red">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </div>
+                <div>
+                  <div class="kpi-label">Failed</div>
+                  <div class="kpi-val" id="kpiFail">0</div>
+                  <div class="kpi-sub bad" id="kpiFailSub">0%</div>
+                </div>
+              </div>
+              <svg class="spark" viewBox="0 0 80 36">
+                <defs><linearGradient id="spRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ef4444" stop-opacity="0.35"/><stop offset="100%" stop-color="#ef4444" stop-opacity="0"/></linearGradient></defs>
+                <path d="M2 20 C18 16, 30 28, 46 24 C58 21, 68 15, 78 23 L78 35 L2 35 Z" fill="url(#spRed)"/>
+                <path d="M2 20 C18 16, 30 28, 46 24 C58 21, 68 15, 78 23" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </section>
+
+          <section class="bento">
+            <div class="left-col">
+              <!-- Quick Create Card -->
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-title-wrap">
+                    <div class="card-badge-icon">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                    </div>
+                    <div>
+                      <h2 class="card-title">Create New Task</h2>
+                      <p class="card-sub">Define a task for an AI agent and let MCPOrchestrator handle the execution.</p>
+                    </div>
+                  </div>
+                  <div class="mode-switch">
+                    <button type="button" class="mode-pill active">Single Task</button>
+                    <button type="button" class="mode-pill" data-jump-page="new-task">Full Editor</button>
+                  </div>
+                </div>
+
+                <form id="createTaskForm" class="form-rows">
+                  <div class="form-split">
+                    <div class="inline-field">
+                      <label class="field-label" for="titleInput">Title <span class="req">*</span></label>
+                      <input id="titleInput" class="input" type="text" placeholder="e.g., Implement user authentication" required />
+                    </div>
+                    <div class="inline-field">
+                      <label class="field-label" for="projectInput">Project <span class="req">*</span></label>
+                      <input id="projectInput" class="input" type="text" placeholder="/home/user/projects/myapp" required />
+                    </div>
+                  </div>
+
+                  <div class="inline-field top-align">
+                    <label class="field-label" for="objectiveInput">Objective <span class="req">*</span></label>
+                    <div class="textarea-wrap">
+                      <textarea id="objectiveInput" class="textarea" maxlength="12000" placeholder="Describe what the agent should do..." required></textarea>
+                      <span class="char-count" id="objectiveCount">0 / 12000</span>
+                    </div>
+                  </div>
+
+                  <div class="inline-field wide-label top-align">
+                    <label class="field-label" for="criterionInput">Acceptance Criteria</label>
+                    <div>
+                      <div class="criteria-row">
+                        <input id="criterionInput" class="input" type="text" placeholder="e.g., Code builds, tests pass, README updated" />
+                        <button type="button" id="addCriterionBtn" class="btn-ghost">+ Add</button>
+                      </div>
+                      <div id="criteriaChips" class="chip-list"></div>
+                    </div>
+                  </div>
+
+                  <div class="form-actions">
+                    <div id="formMsg" class="form-msg"></div>
+                    <div class="action-btns">
+                      <button type="button" id="clearFormBtn" class="btn-ghost">Clear</button>
+                      <button type="submit" id="queueBtn" class="btn-primary">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                        Queue Task
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Overview Task Queue -->
+              <div class="card">
+                <div class="card-head" style="flex-wrap: wrap;">
+                  <div class="card-title-wrap">
+                    <div class="card-badge-icon">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                    </div>
+                    <div>
+                      <h2 class="card-title">Task Queue</h2>
+                      <p class="card-sub">All tasks, their status, and execution details.</p>
+                    </div>
+                  </div>
+
+                  <div class="filter-tabs" data-filter-group>
+                    <button type="button" class="filter-tab active" data-filter="all">All <span class="tab-count" data-cnt="all">0</span></button>
+                    <button type="button" class="filter-tab" data-filter="running">Running <span class="tab-count" data-cnt="running">0</span></button>
+                    <button type="button" class="filter-tab" data-filter="review">Review <span class="tab-count" data-cnt="review">0</span></button>
+                    <button type="button" class="filter-tab" data-filter="completed">Completed <span class="tab-count" data-cnt="completed">0</span></button>
+                    <button type="button" class="filter-tab" data-filter="failed">Failed <span class="tab-count" data-cnt="failed">0</span></button>
+                  </div>
+                </div>
+
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Task</th>
+                        <th>Status</th>
+                        <th>Retries</th>
+                        <th>Updated</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="taskTableBody">
+                      <tr><td colspan="6" class="empty-state">Loading tasks...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="right-col">
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-title-wrap">
+                    <div class="card-badge-icon">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                    </div>
+                    <h2 class="card-title">Connected Agents</h2>
+                  </div>
+                  <span class="rail-head-meta">2 Online</span>
+                </div>
+
+                <div class="agent-list">
+                  <div class="agent-item">
+                    <div class="agent-left">
+                      <div class="agent-avatar">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
+                      </div>
+                      <div>
+                        <div class="agent-name">Web AI <span class="role-tag">Orchestrator</span></div>
+                        <div class="agent-sub">ChatGPT &middot; Claude &middot; Gemini</div>
+                      </div>
+                    </div>
+                    <span class="online-tag"><span class="dot"></span>Online</span>
+                  </div>
+
+                  <div class="agent-item">
+                    <div class="agent-left">
+                      <div class="agent-avatar">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>
+                      </div>
+                      <div>
+                        <div class="agent-name">MCP Client <span class="role-tag">Executor</span></div>
+                        <div class="agent-sub">FastMCP Stdio (8 tools)</div>
+                      </div>
+                    </div>
+                    <span class="online-tag"><span class="dot"></span>Online</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-title-wrap">
+                    <div class="card-badge-icon">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+                    </div>
+                    <h2 class="card-title">System Health</h2>
+                  </div>
+                  <span class="rail-head-meta" id="healthSummary">All systems operational</span>
+                </div>
+
+                <div class="health-grid">
+                  <div class="health-tile">
+                    <div class="health-k">MCP Server</div>
+                    <div class="health-v" id="healthMcp">Online</div>
+                  </div>
+                  <div class="health-tile">
+                    <div class="health-k">API</div>
+                    <div class="health-v" id="healthApi">Healthy</div>
+                  </div>
+                  <div class="health-tile">
+                    <div class="health-k">Auth</div>
+                    <div class="health-v" id="healthAuth">Local</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-title-wrap">
+                    <div class="card-badge-icon">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg>
+                    </div>
+                    <h2 class="card-title">Recent Activity</h2>
+                  </div>
+                  <button type="button" class="mini-btn" data-jump-page="activity">View All</button>
+                </div>
+                <div class="activity-list" id="activityList">
+                  <div class="empty-state" style="padding:10px 0;">Waiting for activity...</div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- PAGE 2: TASKS -->
+        <section class="page-view" data-page="tasks">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Tasks</h1>
+              <p class="page-sub">Full-width task queue across all projects, statuses, and execution retries.</p>
+            </div>
+            <button type="button" class="btn-primary" data-jump-page="new-task">+ New Task</button>
+          </div>
+
+          <div class="card">
+            <div class="card-head" style="flex-wrap: wrap;">
+              <div class="card-title-wrap">
+                <div class="card-badge-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
+                </div>
+                <div>
+                  <h2 class="card-title">All Queued &amp; Historical Tasks</h2>
+                  <p class="card-sub">Filter by status or use the top search bar (`Ctrl + K`).</p>
+                </div>
+              </div>
+              <div class="filter-tabs" data-filter-group>
+                <button type="button" class="filter-tab active" data-filter="all">All <span class="tab-count" data-cnt="all">0</span></button>
+                <button type="button" class="filter-tab" data-filter="running">Running <span class="tab-count" data-cnt="running">0</span></button>
+                <button type="button" class="filter-tab" data-filter="review">Review <span class="tab-count" data-cnt="review">0</span></button>
+                <button type="button" class="filter-tab" data-filter="completed">Completed <span class="tab-count" data-cnt="completed">0</span></button>
+                <button type="button" class="filter-tab" data-filter="failed">Failed <span class="tab-count" data-cnt="failed">0</span></button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Task</th>
+                    <th>Project Path</th>
+                    <th>Status</th>
+                    <th>Retries</th>
+                    <th>Updated</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="fullTaskTableBody">
+                  <tr><td colspan="7" class="empty-state">Loading tasks...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 3: AGENTS -->
+        <section class="page-view" data-page="agents">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Connected Agents &amp; Bridge</h1>
+              <p class="page-sub">Architecture and runtime status for the Web AI Orchestrator and MCP Client Executor.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <div class="card-badge-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
+                  </div>
+                  <div>
+                    <h2 class="card-title">Web AI Bridge (Orchestrator)</h2>
+                    <p class="card-sub">ChatGPT &middot; Claude &middot; Gemini browser extension</p>
+                  </div>
+                </div>
+                <span class="online-tag"><span class="dot"></span>Bridge Ready</span>
+              </div>
+              <div class="agent-list">
+                <div class="agent-item">
+                  <div><div class="agent-name">Supported Hosts</div><div class="agent-sub">chatgpt.com, claude.ai, gemini.google.com</div></div>
+                  <span class="role-tag">MV3 Extension</span>
+                </div>
+                <div class="agent-item">
+                  <div><div class="agent-name">Lease &amp; Claim Endpoints</div><div class="agent-sub">GET /bridge/next &middot; POST /bridge/response &middot; POST /bridge/release</div></div>
+                  <span class="role-tag">Active</span>
+                </div>
+                <div class="agent-item">
+                  <div><div class="agent-name">Verification Loop</div><div class="agent-sub">Independent planning + acceptance criteria verification</div></div>
+                  <span class="role-tag">Enabled</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <div class="card-badge-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>
+                  </div>
+                  <div>
+                    <h2 class="card-title">MCP Client (Executor)</h2>
+                    <p class="card-sub">FastMCP Stdio server (`mcp-server/server.py`)</p>
+                  </div>
+                </div>
+                <span class="online-tag"><span class="dot"></span>8 Tools</span>
+              </div>
+              <div class="agent-list">
+                <div class="agent-item">
+                  <div><div class="agent-name">Agent Queue Isolation</div><div class="agent-sub">Per-`project_path` queue guard via `GET /agent/next?project_path=...`</div></div>
+                  <span class="role-tag">Per-Project</span>
+                </div>
+                <div class="agent-item">
+                  <div><div class="agent-name">Heartbeat &amp; Reporting</div><div class="agent-sub">POST /agent/heartbeat &middot; POST /agent/report</div></div>
+                  <span class="role-tag">Tracked</span>
+                </div>
+                <div class="agent-item">
+                  <div><div class="agent-name">Live Queue Summary</div><div class="agent-sub" id="agentsQueueSummary">0 active / 0 total tasks</div></div>
+                  <span class="role-tag" id="agentsAuthTag">Local</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 4: NEW TASK -->
+        <section class="page-view" data-page="new-task">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Create New Task</h1>
+              <p class="page-sub">Dedicated task composer with quick project presets and acceptance criteria.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <form id="pageCreateTaskForm" class="form-rows">
+              <div class="form-split">
+                <div class="inline-field">
+                  <label class="field-label" for="pageTitleInput">Title <span class="req">*</span></label>
+                  <input id="pageTitleInput" class="input" type="text" placeholder="e.g., Implement OAuth login flow" required />
+                </div>
+                <div class="inline-field">
+                  <label class="field-label" for="pageProjectInput">Project <span class="req">*</span></label>
+                  <input id="pageProjectInput" class="input" type="text" placeholder="/home/user/projects/myapp" required />
+                </div>
+              </div>
+
+              <div id="recentProjectsBar" class="chip-list"></div>
+
+              <div class="inline-field top-align">
+                <label class="field-label" for="pageObjectiveInput">Objective <span class="req">*</span></label>
+                <div class="textarea-wrap">
+                  <textarea id="pageObjectiveInput" class="textarea" style="min-height:140px;" maxlength="12000" placeholder="Describe the implementation, constraints, and expected verification..." required></textarea>
+                  <span class="char-count" id="pageObjectiveCount">0 / 12000</span>
+                </div>
+              </div>
+
+              <div class="inline-field wide-label top-align">
+                <label class="field-label" for="pageCriterionInput">Acceptance Criteria</label>
+                <div>
+                  <div class="criteria-row">
+                    <input id="pageCriterionInput" class="input" type="text" placeholder="Add criterion and press Enter or + Add" />
+                    <button type="button" id="pageAddCriterionBtn" class="btn-ghost">+ Add</button>
+                  </div>
+                  <div id="pageCriteriaChips" class="chip-list"></div>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <div id="pageFormMsg" class="form-msg"></div>
+                <div class="action-btns">
+                  <button type="button" id="pageClearBtn" class="btn-ghost">Clear</button>
+                  <button type="submit" id="pageQueueBtn" class="btn-primary">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    Queue Task
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- PAGE 5: ACTIVITY -->
+        <section class="page-view" data-page="activity">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Activity &amp; Event Timeline</h1>
+              <p class="page-sub">Inspect recent task transitions and raw event logs from any task.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Recent Task Updates</h2>
+              </div>
+              <div class="activity-list" id="fullActivityList">
+                <div class="empty-state">Loading activity...</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head" style="flex-wrap:wrap;">
+                <h2 class="card-title">Task Event Log</h2>
+                <select id="activityTaskSelect" class="select" style="max-width:290px;">
+                  <option value="">Select a task to inspect events...</option>
+                </select>
+              </div>
+              <pre id="activityEventsPre">Select a task above to load its /tasks/{task_id}/events stream.</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 6: API & MCP -->
+        <section class="page-view" data-page="api-mcp">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">API &amp; MCP Reference</h1>
+              <p class="page-sub">FastAPI backend endpoints and FastMCP stdio tools exposed to IDE coding agents.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">8 FastMCP Tools (`mcp-server/server.py`)</h2>
+            </div>
+            <div class="tool-grid">
+              <div class="tool-card"><div class="tool-name">mcporch_create_task</div><div class="tool-desc">Create a new orchestrated task for a specific project path.</div></div>
+              <div class="tool-card"><div class="tool-name">mcporch_wait_for_task</div><div class="tool-desc">Block until a task reaches a target status or timeout.</div></div>
+              <div class="tool-card"><div class="tool-name">mcporch_task_status</div><div class="tool-desc">Fetch concise current status, retry count, and active step.</div></div>
+              <div class="tool-card"><div class="tool-name">mcporch_list_tasks</div><div class="tool-desc">List tasks across the queue with optional status filtering.</div></div>
+              <div class="tool-card"><div class="tool-name">mcporch_cancel_task</div><div class="tool-desc">Cancel an active or queued task cleanly.</div></div>
+              <div class="tool-card"><div class="tool-name">mcporch_get_task</div><div class="tool-desc">Retrieve full task payload, plan, and verification report.</div></div>
+              <div class="tool-card"><div class="tool-name">mcporch_heartbeat</div><div class="tool-desc">Send periodic executor heartbeat during long-running work.</div></div>
+              <div class="tool-card"><div class="tool-name">mcporch_submit_result</div><div class="tool-desc">Submit structured execution report for independent verification.</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">REST API Endpoints</h2>
+            </div>
+            <pre id="apiRefPre"></pre>
+          </div>
+        </section>
+
+        <!-- PAGE 7: SETTINGS -->
+        <section class="page-view" data-page="settings">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Settings</h1>
+              <p class="page-sub">Configure optional bearer authentication and dashboard polling behavior.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">API Bearer Token</h2>
+              </div>
+              <p class="card-sub" style="margin-bottom:12px;">Set this if your backend runs with <code>MCPORCH_API_TOKEN</code> enabled.</p>
+              <div style="display:flex;flex-direction:column;gap:12px;">
+                <input id="settingsTokenInput" class="input" type="password" placeholder="Optional MCPORCH_API_TOKEN" />
+                <div style="display:flex;gap:8px;justify-content:flex-end;">
+                  <button type="button" id="settingsClearTokenBtn" class="btn-ghost">Clear Token</button>
+                  <button type="button" id="settingsSaveTokenBtn" class="btn-primary">Save &amp; Refresh</button>
+                </div>
+                <div id="settingsMsg" class="form-msg"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Auto-Refresh Polling</h2>
+              </div>
+              <p class="card-sub" style="margin-bottom:12px;">Control how often the UI polls <code>/health</code> and <code>/tasks</code>.</p>
+              <select id="pollIntervalSelect" class="select">
+                <option value="3000">Every 3 seconds</option>
+                <option value="5000" selected>Every 5 seconds (Default)</option>
+                <option value="10000">Every 10 seconds</option>
+                <option value="0">Paused (Manual refresh only)</option>
+              </select>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Inspect Modal -->
+  <div id="inspectModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="inspectTitle" style="margin:0;font-size:16px;">Task Details</h3>
+          <div id="inspectMeta" style="font-size:12px;color:var(--muted);margin-top:3px;"></div>
+        </div>
+        <button id="closeInspectBtn" class="btn-ghost">Close</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <div class="field-label" style="margin-bottom:5px;">Task Payload</div>
+          <pre id="inspectPayload"></pre>
+        </div>
+        <div>
+          <div class="field-label" style="margin-bottom:5px;">Recent Events</div>
+          <pre id="inspectEvents"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOKEN_KEY = "mcporch_api_token";
+    const POLL_KEY = "mcporch_poll_ms";
+    const VALID_PAGES = ["dashboard", "tasks", "agents", "new-task", "activity", "api-mcp", "settings"];
+
+    let allTasks = [];
+    let currentFilter = "all";
+    let currentPage = "dashboard";
+    let criteriaItems = [];
+    let pageCriteriaItems = [];
+    let pollTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function getToken() {
+      return localStorage.getItem(TOKEN_KEY) || "";
+    }
+
+    function authHeaders(extra = {}) {
+      const h = { ...extra };
+      const t = getToken();
+      if (t) h["Authorization"] = `Bearer ${t}`;
+      return h;
+    }
+
+    async function apiFetch(path, opts = {}) {
+      const res = await fetch(path, {
+        ...opts,
+        headers: authHeaders(opts.headers || {}),
+      });
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try {
+          const data = await res.json();
+          if (data.detail) msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+        } catch (_) {}
+        throw new Error(msg);
+      }
+      return res.json();
+    }
+
+    function switchPage(page) {
+      const target = VALID_PAGES.includes(page) ? page : "dashboard";
+      currentPage = target;
+      document.querySelectorAll(".page-view").forEach((el) => {
+        el.classList.toggle("active", el.getAttribute("data-page") === target);
+      });
+      document.querySelectorAll(".nav-btn[data-page]").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-page") === target);
+      });
+      if (window.location.hash !== `#${target}`) {
+        history.replaceState(null, "", `#${target}`);
+      }
+      if (target === "settings") {
+        $("settingsTokenInput").value = getToken();
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function setGreeting() {
+      const hr = new Date().getHours();
+      const g = hr < 12 ? "Good Morning" : hr < 17 ? "Good Afternoon" : "Good Evening";
+      $("greetingText").textContent = g;
+    }
+
+    function relTime(iso) {
+      if (!iso) return "-";
+      const diff = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+      if (diff < 60) return `${diff}s ago`;
+      if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+      return `${Math.floor(diff / 86400)}d ago`;
+    }
+
+    function classifyStatus(status) {
+      const s = String(status || "").toLowerCase();
+      if (s === "complete" || s === "completed") return { group: "completed", label: "Completed", cls: "st-complete", icon: "✓" };
+      if (s === "manual_review" || s === "review") return { group: "review", label: "In Review", cls: "st-review", icon: "⏱" };
+      if (s === "failed" || s === "cancelled" || s === "canceled") return { group: "failed", label: s === "failed" ? "Failed" : "Cancelled", cls: "st-failed", icon: "✕" };
+      if (s === "in_progress" || s === "running" || s === "verifying" || s === "claimed") return { group: "running", label: s.replaceAll("_", " "), cls: "st-running", icon: "⚡" };
+      return { group: "running", label: s || "queued", cls: "st-queued", icon: "•" };
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function renderCriteriaList(items, containerId, attr) {
+      $(containerId).innerHTML = items.map((item, idx) => `
+        <span class="criterion-chip">
+          ${escapeHtml(item)}
+          <button type="button" ${attr}="${idx}" aria-label="Remove">&times;</button>
+        </span>
+      `).join("");
+    }
+
+    function addCriteria(inputId, items, containerId, attr) {
+      const raw = $(inputId).value.trim();
+      if (!raw) return;
+      raw.split(",").map((x) => x.trim()).filter(Boolean).forEach((c) => {
+        if (!items.includes(c)) items.push(c);
+      });
+      $(inputId).value = "";
+      renderCriteriaList(items, containerId, attr);
+    }
+
+    function buildTaskRow(t, includeProject) {
+      const meta = classifyStatus(t.status);
+      const shortId = `T-${String(t.task_id || "").slice(0, 6)}`;
+      const retries = Number(t.retry_count ?? 0);
+      const projTd = includeProject
+        ? `<td class="path-cell" title="${escapeHtml(t.project_path || "-")}">${escapeHtml(t.project_path || "-")}</td>`
+        : "";
+      return `
+        <tr>
+          <td class="task-id-cell" title="${escapeHtml(t.task_id)}">${escapeHtml(shortId)}</td>
+          <td class="task-title-cell" title="${escapeHtml(t.title)} (${escapeHtml(t.project_path || "")})">${escapeHtml(t.title)}</td>
+          ${projTd}
+          <td><span class="status-pill ${meta.cls}">${meta.icon} ${escapeHtml(meta.label)}</span></td>
+          <td>${retries}</td>
+          <td style="color:var(--muted);white-space:nowrap;">${relTime(t.updated_at || t.created_at)}</td>
+          <td>
+            <div class="row-actions">
+              <button class="mini-btn" data-inspect="${escapeHtml(t.task_id)}">Inspect</button>
+              <button class="mini-btn" data-reset="${escapeHtml(t.task_id)}" title="Reset bridge lease">Reset</button>
+              <button class="mini-btn danger" data-cancel="${escapeHtml(t.task_id)}" title="Cancel task">Cancel</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }
+
+    function renderDashboard() {
+      const query = $("searchInput").value.trim().toLowerCase();
+      const counts = { all: allTasks.length, running: 0, review: 0, completed: 0, failed: 0 };
+
+      for (const t of allTasks) {
+        const meta = classifyStatus(t.status);
+        counts[meta.group] = (counts[meta.group] || 0) + 1;
+      }
+
+      $("kpiTotal").textContent = counts.all;
+      $("kpiDone").textContent = counts.completed;
+      $("kpiReview").textContent = counts.review;
+      $("kpiFail").textContent = counts.failed;
+
+      const pct = (n) => (counts.all ? `${((n / counts.all) * 100).toFixed(1)}%` : "0.0%");
+      $("kpiTotalSub").textContent = `${counts.running} active in queue`;
+      $("kpiDoneSub").textContent = `${pct(counts.completed)} success`;
+      $("kpiReviewSub").textContent = `${pct(counts.review)} awaiting review`;
+      $("kpiFailSub").textContent = `${pct(counts.failed)} failed / cancelled`;
+      $("agentsQueueSummary").textContent = `${counts.running} active / ${counts.all} total tasks`;
+      $("agentsAuthTag").textContent = getToken() ? "Bearer Auth" : "Local";
+
+      document.querySelectorAll("[data-cnt='all']").forEach((el) => (el.textContent = counts.all));
+      document.querySelectorAll("[data-cnt='running']").forEach((el) => (el.textContent = counts.running));
+      document.querySelectorAll("[data-cnt='review']").forEach((el) => (el.textContent = counts.review));
+      document.querySelectorAll("[data-cnt='completed']").forEach((el) => (el.textContent = counts.completed));
+      document.querySelectorAll("[data-cnt='failed']").forEach((el) => (el.textContent = counts.failed));
+
+      const filtered = allTasks.filter((t) => {
+        const meta = classifyStatus(t.status);
+        if (currentFilter !== "all" && meta.group !== currentFilter) return false;
+        if (!query) return true;
+        return `${t.task_id} ${t.title} ${t.project_path || ""} ${t.status}`.toLowerCase().includes(query);
+      });
+
+      $("taskTableBody").innerHTML = filtered.length
+        ? filtered.map((t) => buildTaskRow(t, false)).join("")
+        : `<tr><td colspan="6" class="empty-state">No matching tasks found.</td></tr>`;
+
+      $("fullTaskTableBody").innerHTML = filtered.length
+        ? filtered.map((t) => buildTaskRow(t, true)).join("")
+        : `<tr><td colspan="7" class="empty-state">No matching tasks found.</td></tr>`;
+
+      const renderActivityHtml = (list) => list.length
+        ? list.map((t) => {
+            const meta = classifyStatus(t.status);
+            const dotColor = meta.group === "completed" ? "#22c55e" : meta.group === "failed" ? "#ef4444" : meta.group === "review" ? "#f59e0b" : "#38bdf8";
+            return `
+              <div class="activity-item">
+                <div class="activity-left">
+                  <span class="dot" style="background:${dotColor};box-shadow:0 0 8px ${dotColor};"></span>
+                  <span class="activity-text" title="${escapeHtml(t.title)}">${escapeHtml(meta.label)}: ${escapeHtml(t.title)}</span>
+                </div>
+                <span class="activity-time">${relTime(t.updated_at || t.created_at)}</span>
+              </div>
+            `;
+          }).join("")
+        : `<div class="empty-state" style="padding:10px 0;">No recent task events.</div>`;
+
+      $("activityList").innerHTML = renderActivityHtml(allTasks.slice(0, 5));
+      $("fullActivityList").innerHTML = renderActivityHtml(allTasks.slice(0, 20));
+
+      // Recent projects quick-pick on New Task page
+      const uniqueProjects = [...new Set(allTasks.map((t) => t.project_path).filter(Boolean))].slice(0, 6);
+      $("recentProjectsBar").innerHTML = uniqueProjects.map((p) =>
+        `<button type="button" class="project-quick-chip" data-pick-proj="${escapeHtml(p)}">${escapeHtml(p)}</button>`
+      ).join("");
+
+      // Populate Activity task selector
+      const sel = $("activityTaskSelect");
+      const prev = sel.value;
+      sel.innerHTML = `<option value="">Select a task to inspect events...</option>` +
+        allTasks.map((t) => `<option value="${escapeHtml(t.task_id)}">T-${escapeHtml(String(t.task_id).slice(0, 6))} · ${escapeHtml(t.title)}</option>`).join("");
+      if (prev && allTasks.some((t) => t.task_id === prev)) sel.value = prev;
+
+      // Update API ref URL
+      $("apiRefPre").textContent = `Base URL: ${window.location.origin}
+
+Core Endpoints:
+  GET  /health
+  GET  /tasks
+  POST /tasks
+  GET  /tasks/{task_id}
+  GET  /tasks/{task_id}/events
+  POST /tasks/{task_id}/cancel
+  POST /tasks/{task_id}/reset-bridge-lease
+
+Bridge & Agent Endpoints:
+  GET  /bridge/next
+  POST /bridge/response
+  POST /bridge/release
+  GET  /agent/next?project_path=...
+  POST /agent/heartbeat
+  POST /agent/report`;
+    }
+
+    async function refreshAll() {
+      try {
+        const health = await apiFetch("/health");
+        $("serverStatusChip").classList.remove("offline");
+        $("serverStatusDot").classList.remove("offline");
+        $("serverStatusText").textContent = "MCP Server Online";
+        $("healthSummary").textContent = "All systems operational";
+        $("healthSummary").style.color = "#4ade80";
+        $("healthMcp").textContent = "Online";
+        $("healthApi").textContent = "Healthy";
+        $("healthAuth").textContent = getToken() ? "Bearer" : "Local";
+        if (health.version) $("versionLabel").textContent = `v${health.version}`;
+      } catch (_) {
+        $("serverStatusChip").classList.add("offline");
+        $("serverStatusDot").classList.add("offline");
+        $("serverStatusText").textContent = "Server Offline";
+        $("healthSummary").textContent = "Connection error";
+        $("healthSummary").style.color = "#f87171";
+        $("healthMcp").textContent = "Offline";
+        $("healthApi").textContent = "Error";
+      }
+
+      try {
+        const tasks = await apiFetch("/tasks");
+        allTasks = Array.isArray(tasks) ? tasks : [];
+        renderDashboard();
+      } catch (err) {
+        const errRow = `<tr><td colspan="7" class="empty-state">Failed to load tasks: ${escapeHtml(err.message)}</td></tr>`;
+        $("taskTableBody").innerHTML = errRow;
+        $("fullTaskTableBody").innerHTML = errRow;
+      }
+    }
+
+    async function inspectTask(taskId) {
+      $("inspectTitle").textContent = "Loading task...";
+      $("inspectMeta").textContent = taskId;
+      $("inspectPayload").textContent = "Loading...";
+      $("inspectEvents").textContent = "Loading...";
+      $("inspectModal").classList.add("open");
+      try {
+        const [task, events] = await Promise.all([
+          apiFetch(`/tasks/${encodeURIComponent(taskId)}`),
+          apiFetch(`/tasks/${encodeURIComponent(taskId)}/events`),
+        ]);
+        $("inspectTitle").textContent = task.title || taskId;
+        $("inspectMeta").textContent = `ID: ${task.task_id} · Status: ${task.status} · Project: ${task.project_path || "-"}`;
+        $("inspectPayload").textContent = JSON.stringify(task, null, 2);
+        $("inspectEvents").textContent = JSON.stringify(events, null, 2);
+      } catch (err) {
+        $("inspectPayload").textContent = err.message;
+        $("inspectEvents").textContent = "";
+      }
+    }
+
+    async function submitTask({ title, project_path, objective, acceptance_criteria, msgEl, btnEl, resetFn }) {
+      btnEl.disabled = true;
+      msgEl.className = "form-msg";
+      msgEl.textContent = "Queueing task...";
+      try {
+        const created = await apiFetch("/tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, project_path, objective, acceptance_criteria }),
+        });
+        msgEl.className = "form-msg ok";
+        msgEl.textContent = `Queued ${created.task_id}`;
+        resetFn();
+        await refreshAll();
+      } catch (err) {
+        msgEl.className = "form-msg err";
+        msgEl.textContent = err.message;
+      } finally {
+        btnEl.disabled = false;
+      }
+    }
+
+    function applyPollingInterval(ms) {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      localStorage.setItem(POLL_KEY, String(ms));
+      if (ms > 0) pollTimer = setInterval(refreshAll, ms);
+    }
+
+    // Sidebar & Page Switching
+    document.querySelectorAll(".nav-btn[data-page]").forEach((btn) => {
+      btn.addEventListener("click", () => switchPage(btn.getAttribute("data-page")));
+    });
+
+    document.addEventListener("click", (e) => {
+      const jumpBtn = e.target.closest("[data-jump-page]");
+      if (jumpBtn) switchPage(jumpBtn.getAttribute("data-jump-page"));
+    });
+
+    $("brandHomeBtn").addEventListener("click", () => switchPage("dashboard"));
+
+    // Dashboard Create Form
+    $("objectiveInput").addEventListener("input", () => {
+      $("objectiveCount").textContent = `${$("objectiveInput").value.length} / 12000`;
+    });
+    $("addCriterionBtn").addEventListener("click", () => addCriteria("criterionInput", criteriaItems, "criteriaChips", "data-rm-crit"));
+    $("criterionInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); addCriteria("criterionInput", criteriaItems, "criteriaChips", "data-rm-crit"); }
+    });
+    $("criteriaChips").addEventListener("click", (e) => {
+      const idx = e.target.getAttribute("data-rm-crit");
+      if (idx !== null) { criteriaItems.splice(Number(idx), 1); renderCriteriaList(criteriaItems, "criteriaChips", "data-rm-crit"); }
+    });
+    $("clearFormBtn").addEventListener("click", () => {
+      $("createTaskForm").reset();
+      criteriaItems = [];
+      renderCriteriaList(criteriaItems, "criteriaChips", "data-rm-crit");
+      $("objectiveCount").textContent = "0 / 12000";
+      $("formMsg").textContent = "";
+    });
+    $("createTaskForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      addCriteria("criterionInput", criteriaItems, "criteriaChips", "data-rm-crit");
+      await submitTask({
+        title: $("titleInput").value.trim(),
+        project_path: $("projectInput").value.trim(),
+        objective: $("objectiveInput").value.trim(),
+        acceptance_criteria: [...criteriaItems],
+        msgEl: $("formMsg"),
+        btnEl: $("queueBtn"),
+        resetFn: () => {
+          $("createTaskForm").reset();
+          criteriaItems = [];
+          renderCriteriaList(criteriaItems, "criteriaChips", "data-rm-crit");
+          $("objectiveCount").textContent = "0 / 12000";
+        },
+      });
+    });
+
+    // Dedicated New Task Page Form
+    $("pageObjectiveInput").addEventListener("input", () => {
+      $("pageObjectiveCount").textContent = `${$("pageObjectiveInput").value.length} / 12000`;
+    });
+    $("pageAddCriterionBtn").addEventListener("click", () => addCriteria("pageCriterionInput", pageCriteriaItems, "pageCriteriaChips", "data-rm-page-crit"));
+    $("pageCriterionInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); addCriteria("pageCriterionInput", pageCriteriaItems, "pageCriteriaChips", "data-rm-page-crit"); }
+    });
+    $("pageCriteriaChips").addEventListener("click", (e) => {
+      const idx = e.target.getAttribute("data-rm-page-crit");
+      if (idx !== null) { pageCriteriaItems.splice(Number(idx), 1); renderCriteriaList(pageCriteriaItems, "pageCriteriaChips", "data-rm-page-crit"); }
+    });
+    $("recentProjectsBar").addEventListener("click", (e) => {
+      const p = e.target.getAttribute("data-pick-proj");
+      if (p) $("pageProjectInput").value = p;
+    });
+    $("pageClearBtn").addEventListener("click", () => {
+      $("pageCreateTaskForm").reset();
+      pageCriteriaItems = [];
+      renderCriteriaList(pageCriteriaItems, "pageCriteriaChips", "data-rm-page-crit");
+      $("pageObjectiveCount").textContent = "0 / 12000";
+      $("pageFormMsg").textContent = "";
+    });
+    $("pageCreateTaskForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      addCriteria("pageCriterionInput", pageCriteriaItems, "pageCriteriaChips", "data-rm-page-crit");
+      await submitTask({
+        title: $("pageTitleInput").value.trim(),
+        project_path: $("pageProjectInput").value.trim(),
+        objective: $("pageObjectiveInput").value.trim(),
+        acceptance_criteria: [...pageCriteriaItems],
+        msgEl: $("pageFormMsg"),
+        btnEl: $("pageQueueBtn"),
+        resetFn: () => {
+          $("pageCreateTaskForm").reset();
+          pageCriteriaItems = [];
+          renderCriteriaList(pageCriteriaItems, "pageCriteriaChips", "data-rm-page-crit");
+          $("pageObjectiveCount").textContent = "0 / 12000";
+        },
+      });
+    });
+
+    // Shared Filter Tabs
+    document.querySelectorAll("[data-filter-group]").forEach((group) => {
+      group.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-filter]");
+        if (!btn) return;
+        currentFilter = btn.getAttribute("data-filter");
+        document.querySelectorAll("[data-filter]").forEach((el) => {
+          el.classList.toggle("active", el.getAttribute("data-filter") === currentFilter);
+        });
+        renderDashboard();
+      });
+    });
+
+    $("searchInput").addEventListener("input", renderDashboard);
+
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        $("searchInput").focus();
+      } else if (e.key === "Escape") {
+        $("inspectModal").classList.remove("open");
+      }
+    });
+
+    // Table Row Actions (both Overview & Full Tasks page)
+    async function handleTableClick(e) {
+      const inspectId = e.target.getAttribute("data-inspect");
+      const resetId = e.target.getAttribute("data-reset");
+      const cancelId = e.target.getAttribute("data-cancel");
+      try {
+        if (inspectId) return await inspectTask(inspectId);
+        if (resetId) {
+          await apiFetch(`/tasks/${encodeURIComponent(resetId)}/reset-bridge-lease`, { method: "POST" });
+          await refreshAll();
+        }
+        if (cancelId) {
+          await apiFetch(`/tasks/${encodeURIComponent(cancelId)}/cancel`, { method: "POST" });
+          await refreshAll();
+        }
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    $("taskTableBody").addEventListener("click", handleTableClick);
+    $("fullTaskTableBody").addEventListener("click", handleTableClick);
+
+    // Activity Page Task Event Selector
+    $("activityTaskSelect").addEventListener("change", async (e) => {
+      const id = e.target.value;
+      if (!id) {
+        $("activityEventsPre").textContent = "Select a task above to load its /tasks/{task_id}/events stream.";
+        return;
+      }
+      $("activityEventsPre").textContent = "Loading events...";
+      try {
+        const events = await apiFetch(`/tasks/${encodeURIComponent(id)}/events`);
+        $("activityEventsPre").textContent = JSON.stringify(events, null, 2);
+      } catch (err) {
+        $("activityEventsPre").textContent = err.message;
+      }
+    });
+
+    // Settings Page
+    $("settingsSaveTokenBtn").addEventListener("click", async () => {
+      localStorage.setItem(TOKEN_KEY, $("settingsTokenInput").value.trim());
+      $("settingsMsg").className = "form-msg ok";
+      $("settingsMsg").textContent = "Token saved. Refreshing...";
+      await refreshAll();
+    });
+    $("settingsClearTokenBtn").addEventListener("click", async () => {
+      localStorage.removeItem(TOKEN_KEY);
+      $("settingsTokenInput").value = "";
+      $("settingsMsg").className = "form-msg";
+      $("settingsMsg").textContent = "Token cleared.";
+      await refreshAll();
+    });
+    $("pollIntervalSelect").addEventListener("change", (e) => {
+      applyPollingInterval(Number(e.target.value));
+    });
+
+    $("closeInspectBtn").addEventListener("click", () => $("inspectModal").classList.remove("open"));
+    $("refreshBtn").addEventListener("click", refreshAll);
+
+    // Init
+    setGreeting();
+    const initialHash = window.location.hash.replace(/^#/, "");
+    if (VALID_PAGES.includes(initialHash)) switchPage(initialHash);
+    const savedPoll = Number(localStorage.getItem(POLL_KEY) ?? 5000);
+    $("pollIntervalSelect").value = String(savedPoll);
+    applyPollingInterval(savedPoll);
+    refreshAll();
+  </script>
+</body>
+</html>

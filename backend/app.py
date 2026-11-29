@@ -253,7 +253,7 @@ Execution report:
 """
 
 
-DASHBOARD_PATH = Path(__file__).resolve().parent / "dashboard.html"
+DASHBOARD_PATH = Path(__file__).resolve().parent / "mcporchestrator.html"
 
 
 @app.get("/", response_class=HTMLResponse)
