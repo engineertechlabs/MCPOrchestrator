@@ -1,4 +1,5 @@
 import os
+import time
 import httpx
 from mcp.server.fastmcp import FastMCP
 
@@ -54,9 +55,32 @@ def mcporch_cancel_task(task_id: str, reason: str = "Cancelled by user") -> dict
 
 
 @mcp.tool()
-def mcporch_get_task() -> dict:
-    """Lease the next task planned by ChatGPT. Returns its plan, criteria, retry guidance and lease token."""
-    return request("GET", "/agent/next")
+def mcporch_wait_for_task(
+    task_id: str,
+    target_statuses: list[str] | None = None,
+    timeout_seconds: int = 300,
+    poll_interval_seconds: float = 3.0,
+) -> dict:
+    """Wait until a task reaches one of target_statuses (default: agent_pending, complete, failed, manual_review)."""
+    targets = set(target_statuses or ["agent_pending", "complete", "failed", "manual_review"])
+    timeout = max(5, min(int(timeout_seconds), 900))
+    interval = max(1.0, min(float(poll_interval_seconds), 15.0))
+    deadline = time.monotonic() + timeout
+    last_task: dict = {}
+    while True:
+        last_task = request("GET", f"/tasks/{task_id}")
+        if last_task.get("status") in targets:
+            return {"timed_out": False, "task": last_task}
+        if time.monotonic() >= deadline:
+            return {"timed_out": True, "task": last_task}
+        time.sleep(interval)
+
+
+@mcp.tool()
+def mcporch_get_task(project_path: str | None = None) -> dict:
+    """Lease the next task planned by ChatGPT (optionally filtered by project_path)."""
+    params = {"project_path": project_path} if project_path else None
+    return request("GET", "/agent/next", params=params)
 
 
 @mcp.tool()

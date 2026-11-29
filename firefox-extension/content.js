@@ -44,14 +44,17 @@
 
   const OWNER_ID = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-  const COMPOSER_SELECTORS = [
+  const adaptersLib = window.MCPOrchSiteAdapters || null;
+  const siteAdapter = adaptersLib?.detectSiteAdapter?.(location.hostname) || null;
+
+  const COMPOSER_SELECTORS = siteAdapter?.composerSelectors || [
     '#prompt-textarea[contenteditable="true"]',
     '[data-composer-markdown][contenteditable="true"]',
     '[role="textbox"][contenteditable="true"][aria-label="Ask ChatGPT"]',
     '[role="textbox"][contenteditable="true"].ProseMirror',
   ];
 
-  const SEND_BUTTON_SELECTORS = [
+  const SEND_BUTTON_SELECTORS = siteAdapter?.sendButtonSelectors || [
     'button[data-testid="send-button"]',
     'button#composer-submit-button',
     'button[data-testid="composer-submit-button"]',
@@ -189,8 +192,11 @@
     if (el.isContentEditable !== true) return false;
     if (el.getAttribute("aria-disabled") === "true") return false;
     // Exclude embedded Writing-block editors inside assistant responses.
-    if (el.getAttribute("aria-label") === "Start writing") return false;
-    if (el.closest("[data-response-body], [data-markdown-copy-content]")) return false;
+    const excludedLabels = siteAdapter?.excludedComposerAriaLabels || ["Start writing"];
+    if (excludedLabels.includes(el.getAttribute("aria-label"))) return false;
+    const excludedClosest =
+      siteAdapter?.excludedComposerClosest ?? "[data-response-body], [data-markdown-copy-content]";
+    if (excludedClosest && el.closest(excludedClosest)) return false;
     return true;
   }
 
@@ -293,31 +299,40 @@
   }
 
   function getUserMessages() {
-    return [
-      ...document.querySelectorAll(
-        '[data-message-author-role="user"], [data-user-message-bubble="true"]'
-      ),
-    ];
+    const sel = (
+      siteAdapter?.userMessageSelectors || [
+        '[data-message-author-role="user"]',
+        '[data-user-message-bubble="true"]',
+      ]
+    ).join(", ");
+    return [...document.querySelectorAll(sel)];
   }
 
   function getAssistantMessages() {
-    const primary = [
-      ...document.querySelectorAll(
-        '[data-message-author-role="assistant"], [data-response-body]'
-      ),
-    ];
+    const primarySel = (
+      siteAdapter?.assistantMessagePrimarySelectors || [
+        '[data-message-author-role="assistant"]',
+        '[data-response-body]',
+      ]
+    ).join(", ");
+    const primary = [...document.querySelectorAll(primarySel)];
     if (primary.length > 0) return primary;
-    return [
-      ...document.querySelectorAll('[data-markdown-text-style="assistant-message"]'),
-    ];
+    const fallbackSel = (
+      siteAdapter?.assistantMessageFallbackSelectors || [
+        '[data-markdown-text-style="assistant-message"]',
+      ]
+    ).join(", ");
+    return fallbackSel ? [...document.querySelectorAll(fallbackSel)] : [];
   }
 
   function getConversationTurns() {
-    return [
-      ...document.querySelectorAll(
-        'article[data-testid^="conversation-turn-"], [data-testid^="conversation-turn-"]'
-      ),
-    ];
+    const sel = (
+      siteAdapter?.turnSelectors || [
+        'article[data-testid^="conversation-turn-"]',
+        '[data-testid^="conversation-turn-"]',
+      ]
+    ).join(", ");
+    return [...document.querySelectorAll(sel)];
   }
 
   function getMessageText(element) {
@@ -325,9 +340,14 @@
   }
 
   function isGenerating() {
-    const indicator = document.querySelector(
-      'button[data-testid="stop-button"], button[aria-label*="Stop"], [data-testid="streaming"]'
-    );
+    const sel = (
+      siteAdapter?.generatingSelectors || [
+        'button[data-testid="stop-button"]',
+        'button[aria-label*="Stop"]',
+        '[data-testid="streaming"]',
+      ]
+    ).join(", ");
+    const indicator = document.querySelector(sel);
     return Boolean(indicator && isVisibleElement(indicator));
   }
 
@@ -694,7 +714,7 @@
       teardown("Extension context invalidated");
       return;
     }
-    if (busy || !location.hostname.endsWith("chatgpt.com")) {
+    if (busy || (!siteAdapter && !location.hostname.endsWith("chatgpt.com"))) {
       return;
     }
     if (document.visibilityState !== "visible") {

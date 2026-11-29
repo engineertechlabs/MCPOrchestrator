@@ -37,7 +37,10 @@ class McpServerToolTests(unittest.TestCase):
             req.assert_called_with("POST", "/tasks/task-1/cancel", json={"reason": "Done"})
 
             server.mcporch_get_task()
-            req.assert_called_with("GET", "/agent/next")
+            req.assert_called_with("GET", "/agent/next", params=None)
+
+            server.mcporch_get_task("/tmp/proj")
+            req.assert_called_with("GET", "/agent/next", params={"project_path": "/tmp/proj"})
 
             server.mcporch_heartbeat("task-1", "tok-1")
             req.assert_called_with("POST", "/agent/heartbeat", json={"task_id": "task-1", "lease_token": "tok-1"})
@@ -55,6 +58,18 @@ class McpServerToolTests(unittest.TestCase):
                     "unresolved": [],
                 },
             )
+
+    def test_wait_for_task_returns_when_target_reached(self) -> None:
+        responses = [
+            {"id": "t-1", "status": "planning"},
+            {"id": "t-1", "status": "agent_pending"},
+        ]
+        with mock.patch.object(server, "request", side_effect=responses), mock.patch.object(
+            server.time, "sleep"
+        ):
+            res = server.mcporch_wait_for_task("t-1", timeout_seconds=30, poll_interval_seconds=1.0)
+            self.assertFalse(res["timed_out"])
+            self.assertEqual(res["task"]["status"], "agent_pending")
 
 
 if __name__ == "__main__":

@@ -54,19 +54,39 @@ class DevPilotBackendTests(unittest.TestCase):
         self.assertEqual(blank.status_code, 422)
 
     def test_single_active_task_guard_and_bridge_lease_lifecycle(self) -> None:
+        dash = self.client.get("/")
+        self.assertEqual(dash.status_code, 200)
+        self.assertIn("MCPOrchestrator Dashboard", dash.text)
+
         task_id = self._create_sample_task()
 
-        # Second active task must be rejected with 409
+        # Second active task on SAME project_path must be rejected with 409
         conflict = self.client.post(
             "/tasks",
             json={
                 "title": "Second Task",
                 "project_path": "/tmp/example",
-                "objective": "Should be rejected while first task is active.",
+                "objective": "Should be rejected while first task is active on same project.",
                 "acceptance_criteria": ["Criterion 1"],
             },
         )
         self.assertEqual(conflict.status_code, 409)
+
+        # Active task on a DIFFERENT project_path is allowed concurrently
+        other = self.client.post(
+            "/tasks",
+            json={
+                "title": "Other Project Task",
+                "project_path": "/tmp/other-project",
+                "objective": "Concurrent task on another workspace.",
+                "acceptance_criteria": ["Criterion 1"],
+            },
+        )
+        self.assertEqual(other.status_code, 200)
+        other_id = other.json()["task_id"]
+        self.assertNotEqual(other_id, task_id)
+        # Cancel the extra task so the rest of this test works on task_id cleanly
+        self.assertEqual(self.client.post(f"/tasks/{other_id}/cancel").status_code, 200)
 
         # Lease message
         msg = self.client.get("/bridge/next?worker_id=test-worker").json()["message"]

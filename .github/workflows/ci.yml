@@ -40,11 +40,13 @@ jobs:
           python -m json.tool firefox-extension/manifest.json > /dev/null
       - name: Check JavaScript syntax
         run: |
+          node --check chromium-extension/adapters.js
           node --check chromium-extension/background.js
           node --check chromium-extension/bridge_utils.js
           node --check chromium-extension/content.js
           node --check chromium-extension/coordinator.js
           node --check chromium-extension/popup.js
+          node --check firefox-extension/adapters.js
           node --check firefox-extension/background.js
           node --check firefox-extension/bridge_utils.js
           node --check firefox-extension/content.js

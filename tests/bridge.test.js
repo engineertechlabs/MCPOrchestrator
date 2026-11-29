@@ -7,6 +7,7 @@ const path = require("node:path");
 
 const utils = require("../chromium-extension/bridge_utils.js");
 const coordinatorLib = require("../chromium-extension/coordinator.js");
+const adaptersLib = require("../chromium-extension/adapters.js");
 
 function makeTextNode(text) {
   return { nodeType: 3, nodeValue: text, textContent: text };
@@ -243,7 +244,7 @@ test("manifest.json and extension files use consistent version 0.2.5 and wire al
   assert.equal(ffManifest.action?.default_popup, "popup.html");
   assert.ok(ffManifest.browser_specific_settings?.gecko?.id);
   assert.deepEqual(ffManifest.background.scripts, ["coordinator.js", "background.js"]);
-  for (const file of ["background.js", "bridge_utils.js", "content.js", "coordinator.js", "popup.html", "popup.js"]) {
+  for (const file of ["adapters.js", "background.js", "bridge_utils.js", "content.js", "coordinator.js", "popup.html", "popup.js"]) {
     assert.equal(
       fs.readFileSync(path.join(firefoxDir, file), "utf8"),
       fs.readFileSync(path.join(extDir, file), "utf8"),
@@ -252,7 +253,7 @@ test("manifest.json and extension files use consistent version 0.2.5 and wire al
   }
   assert.equal(utils.EXTENSION_VERSION, "1.0.0");
   assert.ok(backgroundJs.includes('VERSION = "1.0.0"'));
-  assert.deepEqual(manifest.content_scripts[0].js, ["bridge_utils.js", "content.js"]);
+  assert.deepEqual(manifest.content_scripts[0].js, ["bridge_utils.js", "adapters.js", "content.js"]);
 
   const messageTypes = [
     "DEVPILOT_ACQUIRE_OWNERSHIP",
@@ -405,4 +406,11 @@ test("selectNewAssistantElement finds assistant turn even without data-message-a
   });
   assert.equal(selectedVirtualized, newResponseBody);
   assert.equal(utils.extractAssistantTextFromTurn(selectedVirtualized), "Completed plan response");
+});
+
+test("detectSiteAdapter resolves ChatGPT, Claude, and Gemini hosts and returns null for unknown hosts", () => {
+  assert.equal(adaptersLib.detectSiteAdapter("chatgpt.com")?.id, "chatgpt");
+  assert.equal(adaptersLib.detectSiteAdapter("claude.ai")?.id, "claude");
+  assert.equal(adaptersLib.detectSiteAdapter("gemini.google.com")?.id, "gemini");
+  assert.equal(adaptersLib.detectSiteAdapter("example.com"), null);
 });

@@ -13,6 +13,7 @@ from typing import Any
 from contextlib import contextmanager
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, field_validator
 
 DB_PATH = Path(
@@ -26,10 +27,14 @@ API_TOKEN = (os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("DEVPILOT_API
 BRIDGE_LEASE_SECONDS = 900
 AGENT_LEASE_SECONDS = 900
 
-app = FastAPI(title="MCPOrchestrator", version="1.0.0")
+app = FastAPI(title="MCPOrchestrator", version="1.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://chatgpt.com"],
+    allow_origins=[
+        "https://chatgpt.com",
+        "https://claude.ai",
+        "https://gemini.google.com",
+    ],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-DevPilot-Worker", "X-DevPilot-Token", "Authorization"],
@@ -248,13 +253,141 @@ Execution report:
 """
 
 
+DASHBOARD_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCPOrchestrator Dashboard</title>
+  <style>
+    :root { --bg:#0b0f14; --card:#131a24; --border:#243044; --text:#e6edf6; --muted:#94a3b8; --accent:#38bdf8; --ok:#34d399; --warn:#fbbf24; --err:#f87171; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:20px; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    .wrap { max-width:1100px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
+    h1 { margin:0; font-size:1.35rem; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:16px; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    input, textarea { width:100%; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:#0b0f14; color:var(--text); margin-bottom:8px; font-family:inherit; }
+    button { padding:7px 12px; border:none; border-radius:6px; cursor:pointer; font-weight:600; background:var(--accent); color:#06131f; }
+    button.sec { background:#1e293b; color:var(--text); border:1px solid var(--border); }
+    button.danger { background:#7f1d1d; color:#fecaca; }
+    table { width:100%; border-collapse:collapse; font-size:0.9rem; }
+    th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:600; background:#1e293b; }
+    .complete { color:var(--ok); }
+    .planning,.verifying,.executing,.agent_pending { color:var(--warn); }
+    .failed,.manual_review { color:var(--err); }
+    pre { background:#0b0f14; border:1px solid var(--border); padding:10px; border-radius:6px; overflow:auto; max-height:320px; font-size:0.8rem; }
+    .muted { color:var(--muted); font-size:0.85rem; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MCPOrchestrator Dashboard <span id="healthTag" class="badge">checking...</span></h1>
+    <div class="row">
+      <input id="tokInput" type="password" placeholder="Optional API Token" style="width:200px;margin:0" />
+      <button class="sec" onclick="saveTok()">Set Token</button>
+      <button class="sec" onclick="loadAll()">Refresh</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2 style="margin-top:0;font-size:1.05rem">New Task</h2>
+    <input id="tTitle" placeholder="Title (e.g., Add unit tests)" />
+    <input id="tPath" placeholder="Project path (e.g., /home/user/projects/myapp)" />
+    <textarea id="tObj" rows="3" placeholder="Objective (at least 10 chars)"></textarea>
+    <input id="tCrit" placeholder="Acceptance criteria (comma-separated)" />
+    <button onclick="createTask()">Queue Task</button>
+    <span id="createMsg" class="muted" style="margin-left:10px"></span>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;font-size:1.05rem">Tasks</h2>
+    <table>
+      <thead><tr><th>Title</th><th>Status</th><th>Retries</th><th>Actions</th></tr></thead>
+      <tbody id="taskRows"></tbody>
+    </table>
+  </div>
+
+  <div id="detailCard" class="card" style="display:none">
+    <div class="row" style="justify-content:space-between">
+      <h2 id="detailTitle" style="margin:0;font-size:1.05rem">Task Detail</h2>
+      <button class="sec" onclick="document.getElementById('detailCard').style.display='none'">Close</button>
+    </div>
+    <pre id="detailBody"></pre>
+  </div>
+</div>
+<script>
+let apiToken = sessionStorage.getItem("mcporch_tok") || "";
+document.getElementById("tokInput").value = apiToken;
+function saveTok(){ apiToken = document.getElementById("tokInput").value.trim(); sessionStorage.setItem("mcporch_tok", apiToken); loadAll(); }
+function hdrs(){ const h={"Content-Type":"application/json"}; if(apiToken) h["X-DevPilot-Token"]=apiToken; return h; }
+async function api(p, opts={}){ const r=await fetch(p,{...opts,headers:{...hdrs(),...(opts.headers||{})}}); if(!r.ok) throw new Error(await r.text()); return r.json(); }
+async function loadAll(){
+  try {
+    const h = await api("/health");
+    document.getElementById("healthTag").textContent = h.ok ? `v${h.version} OK` : "ERR";
+    const tasks = await api("/tasks?limit=25");
+    const tb = document.getElementById("taskRows");
+    tb.innerHTML = tasks.map(t => `<tr>
+      <td><strong>${esc(t.title)}</strong><br><span class="muted">${esc(t.id)}</span></td>
+      <td><span class="badge ${esc(t.status)}">${esc(t.status)}</span></td>
+      <td>${t.retry_count}</td>
+      <td class="row">
+        <button class="sec" onclick="viewTask('${t.id}')">Inspect</button>
+        <button class="sec" onclick="resetLease('${t.id}')">Reset Lease</button>
+        <button class="danger" onclick="cancelTask('${t.id}')">Cancel</button>
+      </td>
+    </tr>`).join("") || "<tr><td colspan='4' class='muted'>No tasks yet.</td></tr>";
+  } catch (e) {
+    document.getElementById("healthTag").textContent = "Auth/Error";
+  }
+}
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+async function createTask(){
+  const msg = document.getElementById("createMsg");
+  msg.textContent = "Queuing...";
+  try {
+    const crit = document.getElementById("tCrit").value.split(",").map(s=>s.trim()).filter(Boolean);
+    const res = await api("/tasks", {method:"POST", body:JSON.stringify({
+      title: document.getElementById("tTitle").value,
+      project_path: document.getElementById("tPath").value,
+      objective: document.getElementById("tObj").value,
+      acceptance_criteria: crit.length ? crit : ["Task completed and verified"]
+    })});
+    msg.textContent = "Queued: " + res.task_id;
+    loadAll();
+  } catch(e) { msg.textContent = e.message; }
+}
+async function viewTask(id){
+  const [t, ev] = await Promise.all([api(`/tasks/${id}`), api(`/tasks/${id}/events`)]);
+  document.getElementById("detailTitle").textContent = `${t.title} (${t.status})`;
+  document.getElementById("detailBody").textContent = JSON.stringify({task:t, events:ev.slice(-15)}, null, 2);
+  document.getElementById("detailCard").style.display = "block";
+}
+async function cancelTask(id){ try{ await api(`/tasks/${id}/cancel`, {method:"POST", body:"{}"}); loadAll(); }catch(e){ alert(e.message); } }
+async function resetLease(id){ try{ await api(`/tasks/${id}/reset-bridge-lease`, {method:"POST"}); loadAll(); }catch(e){ alert(e.message); } }
+loadAll();
+setInterval(loadAll, 5000);
+</script>
+</body>
+</html>"""
+
+
+@app.get("/", response_class=HTMLResponse)
+def dashboard():
+    return DASHBOARD_HTML
+
+
 @app.get("/health")
 def health():
     token = (API_TOKEN or os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("DEVPILOT_API_TOKEN") or "").strip()
     return {
         "ok": True,
         "service": "mcporchestrator",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "auth_required": bool(token),
     }
 
@@ -265,10 +398,14 @@ def create_task(body: TaskCreate):
     timestamp = now()
     with db(write=True) as con:
         active = con.execute(
-            "SELECT id FROM tasks WHERE status NOT IN ('complete','failed','manual_review') LIMIT 1"
+            "SELECT id FROM tasks WHERE project_path=? AND status NOT IN ('complete','failed','manual_review') LIMIT 1",
+            (body.project_path,),
         ).fetchone()
         if active:
-            raise HTTPException(409, f"Task {active['id']} is still active; current MVP allows one active task.")
+            raise HTTPException(
+                409,
+                f"Task {active['id']} is already active for project '{body.project_path}'.",
+            )
         con.execute("""
             INSERT INTO tasks(id,title,project_path,objective,acceptance_criteria,status,created_at,updated_at)
             VALUES(?,?,?,?,?,'planning',?,?)
@@ -507,7 +644,7 @@ def bridge_response(body: BridgeResponse):
 
 
 @app.get("/agent/next", dependencies=[Depends(require_api_token)])
-def agent_next():
+def agent_next(project_path: str | None = Query(default=None)):
     timestamp = now()
     with db(write=True) as con:
         # Reclaim abandoned execution leases.
@@ -521,9 +658,15 @@ def agent_next():
                 (timestamp, item["id"]),
             )
             event(con, item["id"], "agent_lease_expired", {})
-        row = con.execute(
-            "SELECT * FROM tasks WHERE status='agent_pending' ORDER BY created_at LIMIT 1"
-        ).fetchone()
+        if project_path:
+            row = con.execute(
+                "SELECT * FROM tasks WHERE status='agent_pending' AND project_path=? ORDER BY created_at LIMIT 1",
+                (project_path.strip(),),
+            ).fetchone()
+        else:
+            row = con.execute(
+                "SELECT * FROM tasks WHERE status='agent_pending' ORDER BY created_at LIMIT 1"
+            ).fetchone()
         if not row:
             return {"task": None}
         token = secrets.token_urlsafe(24)

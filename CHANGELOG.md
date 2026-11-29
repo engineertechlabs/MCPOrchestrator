@@ -4,6 +4,14 @@ All notable changes to **MCPOrchestrator** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-11-29
+
+### Added
+- **Local Web Dashboard (`GET /`)**: Built-in HTML dashboard for creating tasks, inspecting plans/events/verdicts, resetting bridge leases, and cancelling tasks.
+- **Per-Project Concurrent Tasks**: Active-task uniqueness is scoped by `project_path`, and `GET /agent/next` / `mcporch_get_task` support optional `project_path` filtering.
+- **Blocking Wait MCP Tool**: Added `mcporch_wait_for_task` in `mcp-server/server.py`.
+- **Pluggable Web AI Adapters (`adapters.js`)**: Added site adapters for `chatgpt.com`, `claude.ai`, and `gemini.google.com` across Chromium and Firefox extensions.
+
 ## [1.0.0] - 2026-11-28
 
 ### Added

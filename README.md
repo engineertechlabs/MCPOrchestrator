@@ -281,12 +281,13 @@ Replace `/ABSOLUTE/PATH/TO/MCPOrchestrator` with the full path to your cloned fo
 - **Claude Desktop**: `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows)
 - **Cursor / Windsurf / Cline / Claude Code**: Add the `devpilot` block to your tool's `mcpServers` JSON configuration.
 
-Restart or reload your AI tool's MCP servers and confirm these 7 tools appear:
-- `mcporch_create_task` — Create a new task and queue its ChatGPT planning prompt
+Restart or reload your AI tool's MCP servers and confirm these 8 tools appear:
+- `mcporch_create_task` — Create a new task and queue its planning prompt
+- `mcporch_wait_for_task` — Wait until a task reaches `agent_pending` or a terminal status
 - `mcporch_task_status` — Check task status, plan, report, and verification verdict
 - `mcporch_list_tasks` — List recent tasks
 - `mcporch_cancel_task` — Cancel an active task (`manual_review`)
-- `mcporch_get_task` — Lease the next `agent_pending` task planned by ChatGPT
+- `mcporch_get_task` — Lease the next `agent_pending` task (optionally filtered by `project_path`)
 - `mcporch_heartbeat` — Extend the active execution lease
 - `mcporch_submit_result` — Submit execution summary and test evidence for verification
 

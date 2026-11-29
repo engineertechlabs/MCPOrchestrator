@@ -14,6 +14,8 @@
   ],
   "host_permissions": [
     "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*",
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
@@ -30,10 +32,13 @@
   "content_scripts": [
     {
       "matches": [
-        "https://chatgpt.com/*"
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*"
       ],
       "js": [
         "bridge_utils.js",
+        "adapters.js",
         "content.js"
       ],
       "run_at": "document_idle"
