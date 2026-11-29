@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcporch"
-version = "1.1.0"
+version = "1.1.1"
 description = "Local-first AI orchestration bridge connecting Web AI (ChatGPT, Claude, Gemini) and MCP coding agents."
 readme = "README.md"
 license = { text = "MIT" }
@@ -40,10 +40,14 @@ mcporchestrator = "backend.cli:main"
 mcporchestrator-mcp = "mcporch_mcp.server:main"
 
 [tool.setuptools]
-packages = ["backend", "mcporch_mcp"]
+packages = ["backend", "mcporch_mcp", "mcporch_ext_chromium", "mcporch_ext_firefox"]
 
 [tool.setuptools.package-dir]
 mcporch_mcp = "mcp-server"
+mcporch_ext_chromium = "chromium-extension"
+mcporch_ext_firefox = "firefox-extension"
 
 [tool.setuptools.package-data]
 backend = ["mcporchestrator.html"]
+mcporch_ext_chromium = ["*.json", "*.js", "*.html"]
+mcporch_ext_firefox = ["*.json", "*.js", "*.html"]

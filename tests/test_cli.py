@@ -35,6 +35,15 @@ class MCPOrchestratorCliTests(unittest.TestCase):
         self.assertEqual(cli.main(["install-service", "--dry-run", "--port", "18421"]), 0)
         self.assertEqual(cli.main(["uninstall-service", "--dry-run"]), 0)
 
+    def test_setup_exports_extensions(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rc = cli.main(["setup", "--out", tmp])
+            self.assertEqual(rc, 0)
+            self.assertTrue((Path(tmp) / "chromium" / "manifest.json").exists())
+            self.assertTrue((Path(tmp) / "firefox" / "manifest.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

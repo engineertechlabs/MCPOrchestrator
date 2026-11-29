@@ -7,9 +7,22 @@
 [![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-blueviolet.svg)](https://modelcontextprotocol.io/)
 
 **MCPOrchestrator** is a local-first AI orchestration bridge that connects:
-1. **ChatGPT Web** (for planning and independent verification) via a Manifest V3 browser extension,
-2. **Any MCP-compatible AI coding agent** (any MCP-compatible AI coding client, etc.) via a standard stdio FastMCP server, and
+1. **ChatGPT, Claude, or Gemini Web** (for planning and independent verification) via a Manifest V3 browser extension,
+2. **Any MCP-compatible AI coding agent** (Antigravity, Cursor, Claude Code, etc.) via a standard stdio FastMCP server, and
 3. **A FastAPI + SQLite orchestrator** that manages tasks, leases, retries, and event history on `127.0.0.1:18421`.
+
+## Quick Start (`pip install mcporch`)
+
+```bash
+# 1. Install the package
+pip install mcporch
+
+# 2. Extract Chromium & Firefox extensions + print MCP config
+mcporchestrator setup
+
+# 3. Start the local server (or run: mcporchestrator install-service)
+mcporchestrator start
+```
 
 ---
 

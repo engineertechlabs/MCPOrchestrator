@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import importlib.resources
 import json
 import os
 import platform
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -264,9 +266,84 @@ def cmd_watch(args: argparse.Namespace) -> int:
     return 0
 
 
+def _export_extension_dir(pkg_name: str, fallback_dir: Path, dest_dir: Path) -> Path:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    copied = 0
+    try:
+        pkg_files = importlib.resources.files(pkg_name)
+        for item in pkg_files.iterdir():
+            if item.name in ("__init__.py", "__pycache__") or item.name.endswith(".pyc"):
+                continue
+            if item.is_file():
+                (dest_dir / item.name).write_bytes(item.read_bytes())
+                copied += 1
+    except Exception:
+        copied = 0
+
+    if copied == 0 and fallback_dir.exists():
+        for src in fallback_dir.iterdir():
+            if src.name in ("__init__.py", "__pycache__") or src.name.endswith(".pyc"):
+                continue
+            if src.is_file():
+                shutil.copy2(src, dest_dir / src.name)
+    return dest_dir
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    out_root = Path(args.out).expanduser().resolve()
+    chromium_dir = _export_extension_dir("mcporch_ext_chromium", PROJECT_ROOT / "chromium-extension", out_root / "chromium")
+    firefox_dir = _export_extension_dir("mcporch_ext_firefox", PROJECT_ROOT / "firefox-extension", out_root / "firefox")
+
+    mcp_exec = shutil.which("mcporchestrator-mcp") or "mcporchestrator-mcp"
+    banner = f"""
+====================================================================
+  MCPOrchestrator Setup Complete!
+====================================================================
+
+1. BROWSER EXTENSIONS EXTRACTED TO:
+   - Chromium (Chrome / Brave / Edge):
+     {chromium_dir}
+     -> Open chrome://extensions (or brave://extensions)
+     -> Enable "Developer mode" -> Click "Load unpacked" -> Select the folder above.
+
+   - Firefox:
+     {firefox_dir}
+     -> Open about:debugging#/runtime/this-firefox
+     -> Click "Load Temporary Add-on..." -> Select manifest.json in the folder above.
+
+2. START THE LOCAL ORCHESTRATOR SERVER:
+   mcporchestrator start
+   # Or run permanently in the background:
+   mcporchestrator install-service
+
+   Dashboard URL: http://127.0.0.1:{DEFAULT_PORT}/
+
+3. CONNECT YOUR MCP CODING AGENT (Antigravity / Cursor / Claude Code):
+   Add this to your MCP config JSON:
+   {{
+     "mcpServers": {{
+       "mcporchestrator": {{
+         "command": "{mcp_exec}"
+       }}
+     }}
+   }}
+
+4. OPEN A WEB AI TAB:
+   Log in to https://chatgpt.com, https://claude.ai, or https://gemini.google.com
+   and keep the tab open while your coding agent works.
+====================================================================
+"""
+    print(banner)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mcporchestrator", description="MCPOrchestrator local server CLI")
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", required=False)
+
+    p_setup = sub.add_parser("setup", help="Extract browser extensions and print full setup instructions")
+    p_setup.add_argument("--out", default="~/.mcporchestrator/extensions", help="Directory to extract browser extensions")
+    p_setup.set_defaults(func=cmd_setup)
 
     p_start = sub.add_parser("start", help="Start the MCPOrchestrator FastAPI server")
     p_start.add_argument("--host", default=DEFAULT_HOST)
@@ -300,6 +377,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if not hasattr(args, "func"):
+        return cmd_setup(argparse.Namespace(out="~/.mcporchestrator/extensions"))
     return int(args.func(args))
 
 
