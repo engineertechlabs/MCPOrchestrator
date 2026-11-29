@@ -1043,17 +1043,13 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
           Tasks
         </button>
-        <button class="nav-btn" data-page="agents">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M15 19c0-2.2 1.8-4 4-4"/></svg>
-          Agents
-        </button>
         <button class="nav-btn" data-page="new-task">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
           New Task
         </button>
-        <button class="nav-btn" data-page="activity">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
-          Activity
+        <button class="nav-btn" data-page="how-to-use">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg>
+          How to Use
         </button>
 
         <div class="nav-divider"></div>
@@ -1443,7 +1439,7 @@
                     </div>
                     <h2 class="card-title">Recent Activity</h2>
                   </div>
-                  <button type="button" class="mini-btn" data-jump-page="activity">View All</button>
+                  <button type="button" class="mini-btn" data-jump-page="tasks">View Tasks</button>
                 </div>
                 <div class="activity-list" id="activityList">
                   <div class="empty-state" style="padding:10px 0;">Waiting for activity...</div>
@@ -1504,77 +1500,7 @@
           </div>
         </section>
 
-        <!-- PAGE 3: AGENTS -->
-        <section class="page-view" data-page="agents">
-          <div class="page-header">
-            <div>
-              <h1 class="page-title">Connected Agents &amp; Bridge</h1>
-              <p class="page-sub">Architecture and runtime status for the Web AI Orchestrator and MCP Client Executor.</p>
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-head">
-                <div class="card-title-wrap">
-                  <div class="card-badge-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
-                  </div>
-                  <div>
-                    <h2 class="card-title">Web AI Bridge (Orchestrator)</h2>
-                    <p class="card-sub">ChatGPT &middot; Claude &middot; Gemini browser extension</p>
-                  </div>
-                </div>
-                <span class="online-tag"><span class="dot"></span>Bridge Ready</span>
-              </div>
-              <div class="agent-list">
-                <div class="agent-item">
-                  <div><div class="agent-name">Supported Hosts</div><div class="agent-sub">chatgpt.com, claude.ai, gemini.google.com</div></div>
-                  <span class="role-tag">MV3 Extension</span>
-                </div>
-                <div class="agent-item">
-                  <div><div class="agent-name">Lease &amp; Claim Endpoints</div><div class="agent-sub">GET /bridge/next &middot; POST /bridge/response &middot; POST /bridge/release</div></div>
-                  <span class="role-tag">Active</span>
-                </div>
-                <div class="agent-item">
-                  <div><div class="agent-name">Verification Loop</div><div class="agent-sub">Independent planning + acceptance criteria verification</div></div>
-                  <span class="role-tag">Enabled</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-head">
-                <div class="card-title-wrap">
-                  <div class="card-badge-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>
-                  </div>
-                  <div>
-                    <h2 class="card-title">MCP Client (Executor)</h2>
-                    <p class="card-sub">FastMCP Stdio server (`mcp-server/server.py`)</p>
-                  </div>
-                </div>
-                <span class="online-tag"><span class="dot"></span>8 Tools</span>
-              </div>
-              <div class="agent-list">
-                <div class="agent-item">
-                  <div><div class="agent-name">Agent Queue Isolation</div><div class="agent-sub">Per-`project_path` queue guard via `GET /agent/next?project_path=...`</div></div>
-                  <span class="role-tag">Per-Project</span>
-                </div>
-                <div class="agent-item">
-                  <div><div class="agent-name">Heartbeat &amp; Reporting</div><div class="agent-sub">POST /agent/heartbeat &middot; POST /agent/report</div></div>
-                  <span class="role-tag">Tracked</span>
-                </div>
-                <div class="agent-item">
-                  <div><div class="agent-name">Live Queue Summary</div><div class="agent-sub" id="agentsQueueSummary">0 active / 0 total tasks</div></div>
-                  <span class="role-tag" id="agentsAuthTag">Local</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- PAGE 4: NEW TASK -->
+        <!-- PAGE 3: NEW TASK -->
         <section class="page-view" data-page="new-task">
           <div class="page-header">
             <div>
@@ -1631,38 +1557,168 @@
           </div>
         </section>
 
-        <!-- PAGE 5: ACTIVITY -->
-        <section class="page-view" data-page="activity">
+        <!-- PAGE 4: HOW TO USE -->
+        <section class="page-view" data-page="how-to-use">
           <div class="page-header">
             <div>
-              <h1 class="page-title">Activity &amp; Event Timeline</h1>
-              <p class="page-sub">Inspect recent task transitions and raw event logs from any task.</p>
+              <h1 class="page-title">How to Use MCPOrchestrator</h1>
+              <p class="page-sub">Simple step-by-step guide and visual flow diagrams showing how your coding agent and Web AI work together.</p>
+            </div>
+            <button type="button" class="btn-primary" data-jump-page="new-task">+ Create First Task</button>
+          </div>
+
+          <!-- Visual Architecture Flowchart -->
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <div class="card-badge-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+                </div>
+                <div>
+                  <h2 class="card-title">1. System Flow Diagram</h2>
+                  <p class="card-sub">How tasks move between your IDE coding agent, the local server, and your browser AI tab.</p>
+                </div>
+              </div>
+            </div>
+
+            <div style="overflow-x:auto;">
+              <svg viewBox="0 0 980 210" width="100%" style="min-width:740px;display:block;" fill="none">
+                <defs>
+                  <linearGradient id="boxFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#132240"/>
+                    <stop offset="100%" stop-color="#0a1326"/>
+                  </linearGradient>
+                  <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+                  </marker>
+                  <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ade80"/>
+                  </marker>
+                </defs>
+
+                <!-- Node 1 -->
+                <rect x="14" y="42" width="190" height="92" rx="14" fill="url(#boxFill)" stroke="#3b82f6" stroke-opacity="0.55" stroke-width="1.5"/>
+                <text x="109" y="72" text-anchor="middle" fill="#eef4ff" font-size="13.5" font-weight="700">1. You / IDE Agent</text>
+                <text x="109" y="94" text-anchor="middle" fill="#8a9bb8" font-size="11.5">Antigravity, Cursor, Claude</text>
+                <text x="109" y="112" text-anchor="middle" fill="#60a5fa" font-size="11">MCP Tools or Dashboard UI</text>
+
+                <!-- Arrow 1->2 -->
+                <line x1="206" y1="88" x2="256" y2="88" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+                <text x="231" y="78" text-anchor="middle" fill="#7dd3fc" font-size="10">Queue</text>
+
+                <!-- Node 2 -->
+                <rect x="260" y="34" width="215" height="108" rx="14" fill="url(#boxFill)" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.5"/>
+                <text x="367" y="66" text-anchor="middle" fill="#eef4ff" font-size="13.5" font-weight="700">2. MCPOrchestrator Server</text>
+                <text x="367" y="88" text-anchor="middle" fill="#8a9bb8" font-size="11.5">Local FastAPI (:18421)</text>
+                <text x="367" y="106" text-anchor="middle" fill="#8a9bb8" font-size="11.5">Per-Project Task Queue</text>
+                <text x="367" y="124" text-anchor="middle" fill="#38bdf8" font-size="11">SQLite / State + Leases</text>
+
+                <!-- Arrow 2->3 -->
+                <line x1="477" y1="88" x2="527" y2="88" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+                <text x="502" y="78" text-anchor="middle" fill="#7dd3fc" font-size="10">Poll</text>
+
+                <!-- Node 3 -->
+                <rect x="531" y="42" width="186" height="92" rx="14" fill="url(#boxFill)" stroke="#3b82f6" stroke-opacity="0.55" stroke-width="1.5"/>
+                <text x="624" y="72" text-anchor="middle" fill="#eef4ff" font-size="13.5" font-weight="700">3. Browser Extension</text>
+                <text x="624" y="94" text-anchor="middle" fill="#8a9bb8" font-size="11.5">Chrome / Brave / Firefox</text>
+                <text x="624" y="112" text-anchor="middle" fill="#60a5fa" font-size="11">Sends prompt &amp; reads reply</text>
+
+                <!-- Arrow 3->4 -->
+                <line x1="719" y1="88" x2="769" y2="88" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+                <text x="744" y="78" text-anchor="middle" fill="#7dd3fc" font-size="10">Prompt</text>
+
+                <!-- Node 4 -->
+                <rect x="773" y="42" width="192" height="92" rx="14" fill="url(#boxFill)" stroke="#22c55e" stroke-opacity="0.55" stroke-width="1.5"/>
+                <text x="869" y="72" text-anchor="middle" fill="#eef4ff" font-size="13.5" font-weight="700">4. Web AI Tab</text>
+                <text x="869" y="94" text-anchor="middle" fill="#8a9bb8" font-size="11.5">ChatGPT &middot; Claude &middot; Gemini</text>
+                <text x="869" y="112" text-anchor="middle" fill="#4ade80" font-size="11">Plans &amp; Verifies Work</text>
+
+                <!-- Return Verification Loop -->
+                <path d="M 869 136 L 869 178 L 109 178 L 109 138" stroke="#4ade80" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrowGreen)"/>
+                <text x="489" y="196" text-anchor="middle" fill="#86efac" font-size="11.5">Plan -&gt; Agent Executes Code -&gt; Heartbeats -&gt; Web AI Verifies Criteria -&gt; Complete</text>
+              </svg>
             </div>
           </div>
 
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-head">
-                <h2 class="card-title">Recent Task Updates</h2>
-              </div>
-              <div class="activity-list" id="fullActivityList">
-                <div class="empty-state">Loading activity...</div>
+          <!-- Task Lifecycle Diagram -->
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <div class="card-badge-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </div>
+                <div>
+                  <h2 class="card-title">2. Task Lifecycle States</h2>
+                  <p class="card-sub">Every task follows this predictable path until all acceptance criteria pass.</p>
+                </div>
               </div>
             </div>
 
+            <div style="overflow-x:auto;">
+              <svg viewBox="0 0 960 115" width="100%" style="min-width:720px;display:block;" fill="none">
+                <rect x="10" y="24" width="140" height="52" rx="12" fill="#0d172c" stroke="#94a3b8" stroke-opacity="0.45"/>
+                <text x="80" y="54" text-anchor="middle" fill="#cbd5e1" font-size="12.5" font-weight="600">Queued</text>
+
+                <line x1="152" y1="50" x2="188" y2="50" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+                <rect x="192" y="24" width="155" height="52" rx="12" fill="#0d1b36" stroke="#38bdf8" stroke-opacity="0.5"/>
+                <text x="269" y="48" text-anchor="middle" fill="#7dd3fc" font-size="12.5" font-weight="600">Planning</text>
+                <text x="269" y="65" text-anchor="middle" fill="#8a9bb8" font-size="10.5">Web AI creates plan</text>
+
+                <line x1="349" y1="50" x2="385" y2="50" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+                <rect x="389" y="24" width="165" height="52" rx="12" fill="#0d1b36" stroke="#3b82f6" stroke-opacity="0.6"/>
+                <text x="471" y="48" text-anchor="middle" fill="#93c5fd" font-size="12.5" font-weight="600">In Progress</text>
+                <text x="471" y="65" text-anchor="middle" fill="#8a9bb8" font-size="10.5">Agent edits &amp; tests</text>
+
+                <line x1="556" y1="50" x2="592" y2="50" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+                <rect x="596" y="24" width="160" height="52" rx="12" fill="#0d1b36" stroke="#f59e0b" stroke-opacity="0.55"/>
+                <text x="676" y="48" text-anchor="middle" fill="#fbbf24" font-size="12.5" font-weight="600">Verifying</text>
+                <text x="676" y="65" text-anchor="middle" fill="#8a9bb8" font-size="10.5">Web AI checks criteria</text>
+
+                <line x1="758" y1="50" x2="794" y2="50" stroke="#4ade80" stroke-width="2" marker-end="url(#arrowGreen)"/>
+
+                <rect x="798" y="10" width="150" height="36" rx="10" fill="#0f291e" stroke="#22c55e" stroke-opacity="0.6"/>
+                <text x="873" y="33" text-anchor="middle" fill="#4ade80" font-size="12" font-weight="700">✓ Completed</text>
+
+                <rect x="798" y="58" width="150" height="36" rx="10" fill="#2a1d0b" stroke="#f59e0b" stroke-opacity="0.55"/>
+                <text x="873" y="81" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700">⏱ Manual Review</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Step-by-step simple English guide -->
+          <div class="grid-2">
             <div class="card">
-              <div class="card-head" style="flex-wrap:wrap;">
-                <h2 class="card-title">Task Event Log</h2>
-                <select id="activityTaskSelect" class="select" style="max-width:290px;">
-                  <option value="">Select a task to inspect events...</option>
-                </select>
+              <div class="card-head">
+                <h2 class="card-title">Step-by-Step Setup (Simple Guide)</h2>
               </div>
-              <pre id="activityEventsPre">Select a task above to load its /tasks/{task_id}/events stream.</pre>
+              <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.55;color:#d6e3f8;">
+                <li><strong>Step 1 — Keep the backend running:</strong> Make sure the local MCPOrchestrator server is running on <code>http://127.0.0.1:18421</code> (the top-right badge should say <strong>MCP Server Online</strong>).</li>
+                <li><strong>Step 2 — Install the browser extension:</strong> Load <code>chromium-extension</code> (Chrome/Brave/Edge) or <code>firefox-extension</code> in Developer Mode so the browser can talk to the local server.</li>
+                <li><strong>Step 3 — Open a Web AI tab:</strong> Open <strong>ChatGPT</strong>, <strong>Claude</strong>, or <strong>Gemini</strong> in your browser and stay logged in. Leave that tab open so the extension can send planning and verification prompts.</li>
+                <li><strong>Step 4 — Connect your IDE / coding agent:</strong> Point your IDE's MCP client to <code>mcp-server/server.py</code> (see the <strong>API &amp; MCP</strong> tab for the 8 available tools).</li>
+                <li><strong>Step 5 — Create a task:</strong> Go to <strong>New Task</strong> (or use the quick form on <strong>Dashboard</strong>), enter a <em>Title</em>, the exact <em>Project</em> folder path, a clear <em>Objective</em>, and optional <em>Acceptance Criteria</em>, then click <strong>Queue Task</strong>.</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">What Happens Automatically &amp; Tips</h2>
+              </div>
+              <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.55;color:#d6e3f8;">
+                <li><strong>Independent Planning:</strong> The extension picks up the new task, sends it to your Web AI tab, and saves the step-by-step plan.</li>
+                <li><strong>Safe Execution:</strong> Your coding agent pulls the task for its own <code>project_path</code>, writes the code, runs tests, sends heartbeats, and submits an execution report.</li>
+                <li><strong>Independent Verification:</strong> The Web AI checks the report against your Acceptance Criteria. If something is missing, it retries; if everything passes, the task becomes <strong>Completed</strong>.</li>
+                <li><strong>If a task gets stuck in browser lease:</strong> Open <strong>Tasks</strong> and click <strong>Reset</strong> to release the browser lease, or <strong>Inspect</strong> to see the full payload and event log.</li>
+                <li><strong>Per-Project Queue Guard:</strong> Only one active task runs per <code>project_path</code> at a time so two agents never overwrite the same repository.</li>
+              </ul>
             </div>
           </div>
         </section>
 
-        <!-- PAGE 6: API & MCP -->
+        <!-- PAGE 5: API & MCP -->
         <section class="page-view" data-page="api-mcp">
           <div class="page-header">
             <div>
@@ -1764,7 +1820,7 @@
   <script>
     const TOKEN_KEY = "mcporch_api_token";
     const POLL_KEY = "mcporch_poll_ms";
-    const VALID_PAGES = ["dashboard", "tasks", "agents", "new-task", "activity", "api-mcp", "settings"];
+    const VALID_PAGES = ["dashboard", "tasks", "new-task", "how-to-use", "api-mcp", "settings"];
 
     let allTasks = [];
     let currentFilter = "all";
@@ -1916,8 +1972,6 @@
       $("kpiDoneSub").textContent = `${pct(counts.completed)} success`;
       $("kpiReviewSub").textContent = `${pct(counts.review)} awaiting review`;
       $("kpiFailSub").textContent = `${pct(counts.failed)} failed / cancelled`;
-      $("agentsQueueSummary").textContent = `${counts.running} active / ${counts.all} total tasks`;
-      $("agentsAuthTag").textContent = getToken() ? "Bearer Auth" : "Local";
 
       document.querySelectorAll("[data-cnt='all']").forEach((el) => (el.textContent = counts.all));
       document.querySelectorAll("[data-cnt='running']").forEach((el) => (el.textContent = counts.running));
@@ -1957,20 +2011,12 @@
         : `<div class="empty-state" style="padding:10px 0;">No recent task events.</div>`;
 
       $("activityList").innerHTML = renderActivityHtml(allTasks.slice(0, 5));
-      $("fullActivityList").innerHTML = renderActivityHtml(allTasks.slice(0, 20));
 
       // Recent projects quick-pick on New Task page
       const uniqueProjects = [...new Set(allTasks.map((t) => t.project_path).filter(Boolean))].slice(0, 6);
       $("recentProjectsBar").innerHTML = uniqueProjects.map((p) =>
         `<button type="button" class="project-quick-chip" data-pick-proj="${escapeHtml(p)}">${escapeHtml(p)}</button>`
       ).join("");
-
-      // Populate Activity task selector
-      const sel = $("activityTaskSelect");
-      const prev = sel.value;
-      sel.innerHTML = `<option value="">Select a task to inspect events...</option>` +
-        allTasks.map((t) => `<option value="${escapeHtml(t.task_id)}">T-${escapeHtml(String(t.task_id).slice(0, 6))} · ${escapeHtml(t.title)}</option>`).join("");
-      if (prev && allTasks.some((t) => t.task_id === prev)) sel.value = prev;
 
       // Update API ref URL
       $("apiRefPre").textContent = `Base URL: ${window.location.origin}
@@ -2216,22 +2262,6 @@ Bridge & Agent Endpoints:
 
     $("taskTableBody").addEventListener("click", handleTableClick);
     $("fullTaskTableBody").addEventListener("click", handleTableClick);
-
-    // Activity Page Task Event Selector
-    $("activityTaskSelect").addEventListener("change", async (e) => {
-      const id = e.target.value;
-      if (!id) {
-        $("activityEventsPre").textContent = "Select a task above to load its /tasks/{task_id}/events stream.";
-        return;
-      }
-      $("activityEventsPre").textContent = "Loading events...";
-      try {
-        const events = await apiFetch(`/tasks/${encodeURIComponent(id)}/events`);
-        $("activityEventsPre").textContent = JSON.stringify(events, null, 2);
-      } catch (err) {
-        $("activityEventsPre").textContent = err.message;
-      }
-    });
 
     // Settings Page
     $("settingsSaveTokenBtn").addEventListener("click", async () => {
