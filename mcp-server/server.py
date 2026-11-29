@@ -58,22 +58,67 @@ def mcporch_cancel_task(task_id: str, reason: str = "Cancelled by user") -> dict
 def mcporch_wait_for_task(
     task_id: str,
     target_statuses: list[str] | None = None,
-    timeout_seconds: int = 300,
-    poll_interval_seconds: float = 3.0,
+    timeout_seconds: int = 20,
+    poll_interval_seconds: float = 2.0,
 ) -> dict:
-    """Wait until a task reaches one of target_statuses (default: agent_pending, complete, failed, manual_review)."""
+    """Wait in a safe short slice (max 45s) until a task reaches target_statuses, returning live ChatGPT progress if still working."""
     targets = set(target_statuses or ["agent_pending", "complete", "failed", "manual_review"])
-    timeout = max(5, min(int(timeout_seconds), 900))
-    interval = max(1.0, min(float(poll_interval_seconds), 15.0))
+    timeout = max(5, min(int(timeout_seconds), 45))
+    interval = max(1.0, min(float(poll_interval_seconds), 10.0))
     deadline = time.monotonic() + timeout
     last_task: dict = {}
     while True:
         last_task = request("GET", f"/tasks/{task_id}")
         if last_task.get("status") in targets:
-            return {"timed_out": False, "task": last_task}
+            return {"done": True, "timed_out": False, "task": last_task}
         if time.monotonic() >= deadline:
-            return {"timed_out": True, "task": last_task}
+            progress = last_task.get("bridge_progress")
+            return {
+                "done": False,
+                "timed_out": True,
+                "still_working": True,
+                "bridge_progress": progress,
+                "hint": "Web AI is still processing. Call mcporch_wait_for_task again to continue waiting seamlessly.",
+                "task": last_task,
+            }
         time.sleep(interval)
+
+
+@mcp.tool()
+def mcporch_ask_followup(
+    task_id: str,
+    question: str,
+    context: str = "",
+    wait_for_reply: bool = True,
+    timeout_seconds: int = 20,
+) -> dict:
+    """Ask a follow-up question in the active Web AI conversation for this task and optionally wait (up to 45s slice) for the reply."""
+    queued = request(
+        "POST",
+        f"/tasks/{task_id}/followup",
+        json={"question": question, "context": context},
+    )
+    if not wait_for_reply:
+        return {"done": False, "queued": queued}
+
+    timeout = max(5, min(int(timeout_seconds), 45))
+    deadline = time.monotonic() + timeout
+    last_task: dict = {}
+    while True:
+        last_task = request("GET", f"/tasks/{task_id}")
+        reply = last_task.get("followup_response")
+        if reply:
+            return {"done": True, "timed_out": False, "reply": reply, "task": last_task}
+        if time.monotonic() >= deadline:
+            return {
+                "done": False,
+                "timed_out": True,
+                "still_working": True,
+                "bridge_progress": last_task.get("bridge_progress"),
+                "hint": "Web AI is still replying to the follow-up. Poll mcporch_task_status(task_id) for followup_response.",
+                "task": last_task,
+            }
+        time.sleep(2.0)
 
 
 @mcp.tool()
@@ -99,9 +144,11 @@ def mcporch_submit_result(
     tests: str = "",
     changed_files: list[str] | None = None,
     unresolved: list[str] | None = None,
+    wait_for_verdict: bool = False,
+    timeout_seconds: int = 20,
 ) -> dict:
-    """Submit implementation summary and test evidence for independent ChatGPT verification."""
-    return request("POST", "/agent/report", json={
+    """Submit implementation summary and test evidence for independent ChatGPT verification (optionally waiting a short slice for verdict)."""
+    res = request("POST", "/agent/report", json={
         "task_id": task_id,
         "lease_token": lease_token,
         "summary": summary,
@@ -109,6 +156,14 @@ def mcporch_submit_result(
         "changed_files": changed_files or [],
         "unresolved": unresolved or [],
     })
+    if not wait_for_verdict:
+        return res
+    waited = mcporch_wait_for_task(
+        task_id,
+        target_statuses=["complete", "agent_pending", "failed", "manual_review"],
+        timeout_seconds=timeout_seconds,
+    )
+    return {"report_accepted": res, **waited}
 
 
 if __name__ == "__main__":

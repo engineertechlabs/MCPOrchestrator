@@ -1733,13 +1733,14 @@
             </div>
             <div class="tool-grid">
               <div class="tool-card"><div class="tool-name">mcporch_create_task</div><div class="tool-desc">Create a new orchestrated task for a specific project path.</div></div>
-              <div class="tool-card"><div class="tool-name">mcporch_wait_for_task</div><div class="tool-desc">Block until a task reaches a target status or timeout.</div></div>
+              <div class="tool-card"><div class="tool-name">mcporch_wait_for_task</div><div class="tool-desc">Wait in safe 20s slices with live Web AI progress so timeouts never abort.</div></div>
+              <div class="tool-card"><div class="tool-name">mcporch_ask_followup</div><div class="tool-desc">Send a follow-up question in the active Web AI thread and receive its reply.</div></div>
               <div class="tool-card"><div class="tool-name">mcporch_task_status</div><div class="tool-desc">Fetch concise current status, retry count, and active step.</div></div>
               <div class="tool-card"><div class="tool-name">mcporch_list_tasks</div><div class="tool-desc">List tasks across the queue with optional status filtering.</div></div>
               <div class="tool-card"><div class="tool-name">mcporch_cancel_task</div><div class="tool-desc">Cancel an active or queued task cleanly.</div></div>
               <div class="tool-card"><div class="tool-name">mcporch_get_task</div><div class="tool-desc">Retrieve full task payload, plan, and verification report.</div></div>
               <div class="tool-card"><div class="tool-name">mcporch_heartbeat</div><div class="tool-desc">Send periodic executor heartbeat during long-running work.</div></div>
-              <div class="tool-card"><div class="tool-name">mcporch_submit_result</div><div class="tool-desc">Submit structured execution report for independent verification.</div></div>
+              <div class="tool-card"><div class="tool-name">mcporch_submit_result</div><div class="tool-desc">Submit implementation summary and optionally wait for verification verdict.</div></div>
             </div>
           </div>
 
@@ -1828,6 +1829,7 @@
     let criteriaItems = [];
     let pageCriteriaItems = [];
     let pollTimer = null;
+    let activeStream = null;
 
     const $ = (id) => document.getElementById(id);
 
@@ -2081,7 +2083,19 @@ Bridge & Agent Endpoints:
       }
     }
 
+    function closeInspectModal() {
+      if (activeStream) {
+        activeStream.close();
+        activeStream = null;
+      }
+      $("inspectModal").classList.remove("open");
+    }
+
     async function inspectTask(taskId) {
+      if (activeStream) {
+        activeStream.close();
+        activeStream = null;
+      }
       $("inspectTitle").textContent = "Loading task...";
       $("inspectMeta").textContent = taskId;
       $("inspectPayload").textContent = "Loading...";
@@ -2096,6 +2110,18 @@ Bridge & Agent Endpoints:
         $("inspectMeta").textContent = `ID: ${task.id ?? task.task_id ?? taskId} · Status: ${task.status} · Project: ${task.project_path || "-"}`;
         $("inspectPayload").textContent = JSON.stringify(task, null, 2);
         $("inspectEvents").textContent = JSON.stringify(events, null, 2);
+
+        if (!getToken() && typeof EventSource !== "undefined") {
+          activeStream = new EventSource(`/tasks/${encodeURIComponent(taskId)}/stream`);
+          activeStream.addEventListener("update", (ev) => {
+            try {
+              const snap = JSON.parse(ev.data);
+              const prog = snap.bridge_progress?.progress_stage ? ` · Bridge: ${snap.bridge_progress.progress_stage} (${snap.bridge_progress.progress_chars || 0} chars)` : "";
+              $("inspectMeta").textContent = `ID: ${snap.id ?? taskId} · Status: ${snap.status}${prog}`;
+              $("inspectPayload").textContent = JSON.stringify(snap, null, 2);
+            } catch (_) {}
+          });
+        }
       } catch (err) {
         $("inspectPayload").textContent = err.message;
         $("inspectEvents").textContent = "";
@@ -2250,7 +2276,7 @@ Bridge & Agent Endpoints:
         e.preventDefault();
         $("searchInput").focus();
       } else if (e.key === "Escape") {
-        $("inspectModal").classList.remove("open");
+        closeInspectModal();
       }
     });
 
@@ -2297,7 +2323,7 @@ Bridge & Agent Endpoints:
       applyPollingInterval(Number(e.target.value));
     });
 
-    $("closeInspectBtn").addEventListener("click", () => $("inspectModal").classList.remove("open"));
+    $("closeInspectBtn").addEventListener("click", closeInspectModal);
     $("refreshBtn").addEventListener("click", refreshAll);
 
     // Init

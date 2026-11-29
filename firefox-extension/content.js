@@ -626,14 +626,48 @@
     );
   }
 
-  async function waitForAssistantResponse(baseline, prompt, machine) {
+  function reportProgress(message, stage, chars = 0, detail = "") {
+    if (!message?.message_id || !message?.lease_token || !isExtensionContextValid()) {
+      return;
+    }
+    sendToBackground({
+      type: "MCPORCH_BRIDGE_PROGRESS",
+      payload: {
+        message_id: message.message_id,
+        task_id: message.task_id,
+        lease_token: message.lease_token,
+        stage: String(stage || "working").slice(0, 64),
+        chars: Math.max(0, Number(chars) || 0),
+        detail: String(detail || "").slice(0, 500),
+      },
+    }).catch(() => {});
+  }
+
+  function detectAssistantErrorBanner() {
+    const bodyText = String(document.body?.innerText || "").slice(-2500).toLowerCase();
+    const errorPatterns = [
+      "something went wrong while generating",
+      "there was an error generating a response",
+      "network error occurred",
+      "error in body stream",
+    ];
+    return errorPatterns.find(p => bodyText.includes(p)) || null;
+  }
+
+  async function waitForAssistantResponse(baseline, prompt, machine, message = null) {
     machine.markWaitingResponse();
     lifecycleStage = LIFECYCLE_STAGES.WAITING_FOR_RESPONSE;
-    const deadline = Date.now() + RESPONSE_TIMEOUT_MS;
+    const startedAt = Date.now();
+    const deadline = startedAt + RESPONSE_TIMEOUT_MS;
+    const STALL_MS = 60000;
 
     let lastText = "";
     let stableChecks = 0;
     let sawNewMessage = false;
+    let lastProgressAt = 0;
+    let lastTextChangeAt = startedAt;
+
+    reportProgress(message, "waiting_reply", 0, "Prompt submitted; waiting for Web AI to start");
 
     while (Date.now() < deadline) {
       await sleep(STABILITY_INTERVAL_MS);
@@ -641,6 +675,7 @@
         throw new Error("Extension context invalidated while waiting for response.");
       }
 
+      const nowMs = Date.now();
       const latest = selectNewAssistantElement({
         roleElements: getAssistantMessages(),
         turnElements: getConversationTurns(),
@@ -653,16 +688,43 @@
       if (latest) {
         if (!sawNewMessage) {
           sawNewMessage = true;
+          lastTextChangeAt = nowMs;
           log("Assistant response detected.");
+          reportProgress(message, "generating", 0, "Web AI started generating");
         }
       }
 
       if (!sawNewMessage || !latest) {
+        if (nowMs - lastProgressAt >= 4000) {
+          lastProgressAt = nowMs;
+          const elapsed = Math.floor((nowMs - startedAt) / 1000);
+          reportProgress(message, "waiting_reply", 0, `Waiting for Web AI (${elapsed}s elapsed)`);
+        }
+        const errBanner = detectAssistantErrorBanner();
+        if (errBanner && nowMs - startedAt > 8000) {
+          reportProgress(message, "stalled", 0, `Browser error detected: ${errBanner}`);
+          throw new Error(`Web AI error banner detected: ${errBanner}`);
+        }
         continue;
       }
 
       const text = getMessageText(latest);
       const generating = isGenerating();
+
+      if (text !== lastText) {
+        lastTextChangeAt = nowMs;
+      }
+
+      if (nowMs - lastProgressAt >= 4000) {
+        lastProgressAt = nowMs;
+        const elapsed = Math.floor((nowMs - startedAt) / 1000);
+        reportProgress(
+          message,
+          generating ? "generating" : "stabilizing",
+          text.length,
+          `${text.length} chars (${elapsed}s elapsed)`
+        );
+      }
 
       if (text && text === lastText && !generating) {
         stableChecks++;
@@ -675,10 +737,20 @@
       if (text && stableChecks >= REQUIRED_STABLE_CHECKS) {
         lifecycleStage = LIFECYCLE_STAGES.RESPONSE_CAPTURED;
         log("Response stabilized.", `chars=${text.length}`);
+        reportProgress(message, "captured", text.length, "Response complete");
         return text;
+      }
+
+      if (!generating && nowMs - lastTextChangeAt > STALL_MS) {
+        const errBanner = detectAssistantErrorBanner();
+        if (errBanner || !text) {
+          reportProgress(message, "stalled", text.length, errBanner || "Response stalled");
+          throw new Error(errBanner ? `Web AI stalled: ${errBanner}` : "Web AI response stalled with empty output.");
+        }
       }
     }
 
+    reportProgress(message, "timed_out", lastText.length, "Response timeout reached");
     throw new Error("Timed out waiting for a completed ChatGPT response.");
   }
 
@@ -834,10 +906,12 @@
       log("Queue item received.", `message_id=${message.message_id}`, `kind=${message.kind}`);
       lifecycleStage = LIFECYCLE_STAGES.MESSAGE_RECEIVED;
 
+      reportProgress(message, "inserting_prompt", 0, "Inserting prompt into Web AI composer");
       const composer = await insertPromptIntoComposer(message.prompt, machine, setStage);
+      reportProgress(message, "submitted", 0, "Submitting prompt to Web AI");
       const baseline = await submitAndConfirm(composer, message.prompt, machine, setStage);
       setStage("response_capture");
-      const assistantResponse = await waitForAssistantResponse(baseline, message.prompt, machine);
+      const assistantResponse = await waitForAssistantResponse(baseline, message.prompt, machine, message);
 
       if (forwardedMessageIds.has(message.message_id)) {
         warn("Skipping duplicate response submission for already-forwarded message.", `message_id=${message.message_id}`);
