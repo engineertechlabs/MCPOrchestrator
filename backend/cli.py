@@ -361,7 +361,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_start.set_defaults(func=cmd_start)
 
     p_status = sub.add_parser("status", help="Check MCPOrchestrator backend health")
-    p_status.add_argument("--url", default=f"http://{DEFAULT_HOST}:{DEFAULT_PORT}")
+    p_status.add_argument("--url", default=f"http://{DEFAULT_HOST}:{DEFAULT_PORT}")  # NOSONAR (local loopback)
     p_status.set_defaults(func=cmd_status)
 
     p_inst = sub.add_parser("install-service", help="Install MCPOrchestrator as a user-level OS background service")
@@ -376,7 +376,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_watch = sub.add_parser("watch", help="Stream live status and Web AI progress for a task")
     p_watch.add_argument("task_id", help="Task ID to watch")
-    p_watch.add_argument("--url", default=f"http://{DEFAULT_HOST}:{DEFAULT_PORT}")
+    p_watch.add_argument("--url", default=f"http://{DEFAULT_HOST}:{DEFAULT_PORT}")  # NOSONAR (local loopback)
     p_watch.add_argument("--token", default="")
     p_watch.set_defaults(func=cmd_watch)
 
