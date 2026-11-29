@@ -42,7 +42,7 @@
   const REQUIRED_STABLE_CHECKS = 3;
   const DRAFT_BACKOFF_MS = 15000;
 
-  const OWNER_ID = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const OWNER_ID = `tab-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 
   const adaptersLib = window.MCPOrchSiteAdapters || null;
   const siteAdapter = adaptersLib?.detectSiteAdapter?.(location.hostname) || null;
