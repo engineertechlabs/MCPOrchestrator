@@ -367,14 +367,32 @@ curl -s http://127.0.0.1:18421/tasks/<TASK_ID>/events | python3 -m json.tool
 | `GET /tasks` | User / UI | List recent tasks (`?limit=20`) |
 | `GET /tasks/{task_id}` | User / UI | Get task details (strips `agent_lease_token`) |
 | `GET /tasks/{task_id}/events` | User / UI | Get ordered event log for a task |
+| `GET /tasks/{task_id}/stream` | User / UI / CLI | Server-Sent Events (SSE) live stream of status and `bridge_progress` |
+| `POST /tasks/{task_id}/followup` | User / MCP Server | Queue a follow-up question in the task's active Web AI thread |
 | `POST /tasks/{task_id}/cancel` | User / CLI | Cancel an active task (`manual_review`) and free the queue |
 | `POST /tasks/{task_id}/reset-bridge-lease` | User / CLI | Return a `delivered` queue item back to `pending` |
-| `GET /bridge/next` | Extension | Reclaim expired leases and lease next `pending` prompt (`?worker_id=...`) |
+| `GET /bridge/next` | Extension | Reclaim expired leases and lease next `pending` prompt (`?worker_id=...&host=...`) |
+| `POST /bridge/progress` | Extension | Report live Web AI generation progress (`stage`, `chars`, `detail`) |
+| `POST /bridge/stalled` | Extension | Immediately requeue or escalate stalled Web AI responses |
 | `POST /bridge/release` | Extension | Release a pre-submission lease back to `pending` |
-| `POST /bridge/response` | Extension | Submit ChatGPT response (idempotent on exact replay) |
+| `POST /bridge/response` | Extension | Submit ChatGPT/Claude/Gemini response (idempotent on exact replay) |
 | `GET /agent/next` | MCP Server | Reclaim expired agent leases and lease next `agent_pending` task |
 | `POST /agent/heartbeat` | MCP Server | Extend active `executing` agent lease by 15 minutes |
-| `POST /agent/report` | MCP Server | Submit implementation report and queue `verify` prompt |
+| `POST /agent/report` | MCP Server | Submit implementation report (`exit_code`, `diff_summary`) and queue `verify` prompt |
+
+---
+
+## Continuous Communication & Advanced Features
+
+- **20s-Safe Wait Slices + Live Progress**: `mcporch_wait_for_task` waits in safe slices (default `20s`, max `45s`) and returns `still_working=True` with live `bridge_progress` (`stage`, `chars`) so IDE agents never give up on slow responses.
+- **Multi-Turn Follow-Up (`mcporch_ask_followup`)**: Coding agents (and the dashboard **Inspect** modal) can ask follow-up questions in the active Web AI thread, with full `followups` history returned by `GET /tasks/{task_id}`.
+- **Closed-Loop Verification**: Pass `wait_for_verdict=True`, `exit_code`, and `diff_summary` to `mcporch_submit_result` to receive ChatGPT's verification verdict directly.
+- **Cross-Model Routing**: Set `planner_host` and `verifier_host` (`any`, `chatgpt.com`, `claude.ai`, `gemini.google.com`) on `POST /tasks` or in the **New Task** UI to plan with one AI and verify with another.
+- **Task Dependency Chaining**: Pass `depends_on_task_id` on `POST /tasks` to hold a task in `waiting_dependency` until the parent task reaches `complete`.
+- **CLI Live Watch & Extension Packaging**:
+  - `.venv/bin/python -m backend.cli watch <TASK_ID>` streams live SSE updates in your terminal.
+  - `python3 scripts/package_extensions.py` builds `dist/mcporchestrator-chromium.zip` and `dist/mcporchestrator-firefox.zip`.
+  - Set `MCPORCH_WEBHOOK_URL` to receive JSON webhook notifications on `complete`, `manual_review`, or `failed`.
 
 ---
 

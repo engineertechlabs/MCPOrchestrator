@@ -344,6 +344,78 @@ class MCPOrchestratorBackendTests(unittest.TestCase):
         self.assertEqual(len(snap2["followups"]), 1)
         self.assertEqual(snap2["followups"][0]["response"], "Use short-lived JWT access tokens.")
 
+    def test_dependency_chaining_promotes_on_completion(self) -> None:
+        parent_id = self._create_sample_task()
+
+        child_res = self.client.post(
+            "/tasks",
+            json={
+                "title": "Follow-up chained task",
+                "project_path": "/tmp/example",
+                "objective": "Run after parent task completes cleanly.",
+                "acceptance_criteria": ["Chained work passes"],
+                "depends_on_task_id": parent_id,
+            },
+        )
+        self.assertEqual(child_res.status_code, 200)
+        self.assertEqual(child_res.json()["status"], "waiting_dependency")
+        child_id = child_res.json()["task_id"]
+
+        # Complete parent task
+        plan_msg = self.client.get("/bridge/next").json()["message"]
+        self.client.post(
+            "/bridge/response",
+            json={
+                "message_id": plan_msg["message_id"],
+                "task_id": parent_id,
+                "kind": "plan",
+                "lease_token": plan_msg["lease_token"],
+                "response": "1. Parent plan",
+            },
+        )
+        leased = self.client.get("/agent/next").json()["task"]
+        self.client.post(
+            "/agent/report",
+            json={
+                "task_id": parent_id,
+                "lease_token": leased["lease_token"],
+                "summary": "Done",
+                "tests": "pytest -> 0",
+                "changed_files": ["a.py"],
+                "unresolved": [],
+            },
+        )
+        ver_msg = self.client.get("/bridge/next").json()["message"]
+        self.client.post(
+            "/bridge/response",
+            json={
+                "message_id": ver_msg["message_id"],
+                "task_id": parent_id,
+                "kind": "verify",
+                "lease_token": ver_msg["lease_token"],
+                "response": json.dumps(
+                    {
+                        "verdict": "PASS",
+                        "criteria": [
+                            {"criterion": "Criterion 1", "status": "PASS", "evidence": "pytest -> 0"},
+                            {"criterion": "Criterion 2", "status": "PASS", "evidence": "updated"},
+                        ],
+                        "defects": [],
+                        "risks": [],
+                        "corrective_actions": [],
+                        "next_test_commands": [],
+                    }
+                ),
+            },
+        )
+
+        # Child task should now be promoted to planning with a queued plan prompt
+        child_snap = self.client.get(f"/tasks/{child_id}").json()
+        self.assertEqual(child_snap["status"], "planning")
+        child_plan_msg = self.client.get("/bridge/next").json()["message"]
+        self.assertIsNotNone(child_plan_msg)
+        self.assertEqual(child_plan_msg["task_id"], child_id)
+
 
 if __name__ == "__main__":
     unittest.main()
