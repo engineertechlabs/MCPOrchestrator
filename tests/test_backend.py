@@ -416,6 +416,35 @@ class MCPOrchestratorBackendTests(unittest.TestCase):
         self.assertIsNotNone(child_plan_msg)
         self.assertEqual(child_plan_msg["task_id"], child_id)
 
+    def test_chat_read_roundtrip(self) -> None:
+        req = self.client.post("/bridge/chat-read-request", json={"last_n": 5, "host": "chatgpt.com"})
+        self.assertEqual(req.status_code, 200)
+        req_id = req.json()["request_id"]
+
+        nxt = self.client.get("/bridge/chat-read/next?host=chatgpt.com").json()["request"]
+        self.assertIsNotNone(nxt)
+        self.assertEqual(nxt["request_id"], req_id)
+        self.assertEqual(nxt["last_n"], 5)
+
+        post = self.client.post(
+            "/bridge/chat-read/response",
+            json={
+                "request_id": req_id,
+                "page_url": "https://chatgpt.com/c/123",
+                "page_title": "Project Discussion",
+                "messages": [
+                    {"role": "user", "text": "Let's design an auth API."},
+                    {"role": "assistant", "text": "Sure, use FastAPI + JWT."},
+                ],
+            },
+        )
+        self.assertEqual(post.status_code, 200)
+
+        done = self.client.get(f"/bridge/chat-read/{req_id}").json()
+        self.assertEqual(done["status"], "complete")
+        self.assertEqual(len(done["messages"]), 2)
+        self.assertEqual(done["messages"][1]["role"], "assistant")
+
 
 if __name__ == "__main__":
     unittest.main()

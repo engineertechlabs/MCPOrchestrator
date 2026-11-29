@@ -172,6 +172,11 @@ def init_db() -> None:
             id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL,
             event_type TEXT NOT NULL, payload TEXT NOT NULL, created_at REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS chat_reads (
+            id TEXT PRIMARY KEY, last_n INTEGER NOT NULL DEFAULT 10, host TEXT NOT NULL DEFAULT 'any',
+            status TEXT NOT NULL DEFAULT 'pending', messages_json TEXT,
+            page_url TEXT, page_title TEXT, created_at REAL NOT NULL, updated_at REAL NOT NULL
+        );
         """)
     with db(write=True) as con:
         migrations = {
@@ -336,6 +341,26 @@ class TaskFollowup(BaseModel):
         if not stripped:
             raise ValueError("Follow-up question must not be blank.")
         return stripped
+
+
+class ChatReadRequest(BaseModel):
+    last_n: int = Field(default=10, ge=1, le=50)
+    host: str = Field(default="any", max_length=64)
+
+    @field_validator("host")
+    @classmethod
+    def validate_chat_host(cls, value: str) -> str:
+        cleaned = (value or "any").strip().lower()
+        if cleaned not in ALLOWED_AI_HOSTS:
+            raise ValueError(f"AI host must be one of {sorted(ALLOWED_AI_HOSTS)}.")
+        return cleaned
+
+
+class ChatReadResponse(BaseModel):
+    request_id: str
+    messages: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    page_url: str = Field(default="", max_length=1000)
+    page_title: str = Field(default="", max_length=300)
 
 
 def parse_json_response(raw: str) -> dict[str, Any] | None:
@@ -729,6 +754,78 @@ def bridge_progress(body: BridgeProgress):
         )
         con.execute("UPDATE tasks SET updated_at=? WHERE id=?", (timestamp, body.task_id))
     return {"ok": True, "stage": body.stage, "chars": body.chars}
+
+
+@app.post("/bridge/chat-read-request", dependencies=[Depends(require_api_token)])
+def create_chat_read_request(body: ChatReadRequest):
+    req_id = str(uuid.uuid4())
+    timestamp = now()
+    with db(write=True) as con:
+        con.execute(
+            "INSERT INTO chat_reads(id,last_n,host,status,created_at,updated_at) VALUES(?,?,?,'pending',?,?)",
+            (req_id, body.last_n, body.host, timestamp, timestamp),
+        )
+    return {"request_id": req_id, "status": "pending"}
+
+
+@app.get("/bridge/chat-read/next", dependencies=[Depends(require_api_token)])
+def next_chat_read(host: str | None = Query(default=None, max_length=64)):
+    timestamp = now()
+    clean_host = host.strip().lower() if host else None
+    with db(write=True) as con:
+        # Expire stale pending/delivered requests older than 60s
+        con.execute("DELETE FROM chat_reads WHERE created_at < ?", (timestamp - 60,))
+        if clean_host:
+            row = con.execute(
+                "SELECT * FROM chat_reads WHERE status='pending' AND (host='any' OR host=?) ORDER BY created_at LIMIT 1",
+                (clean_host,),
+            ).fetchone()
+        else:
+            row = con.execute(
+                "SELECT * FROM chat_reads WHERE status='pending' ORDER BY created_at LIMIT 1"
+            ).fetchone()
+        if not row:
+            return {"request": None}
+        con.execute(
+            "UPDATE chat_reads SET status='delivered', updated_at=? WHERE id=?",
+            (timestamp, row["id"]),
+        )
+    return {"request": {"request_id": row["id"], "last_n": row["last_n"], "host": row["host"]}}
+
+
+@app.post("/bridge/chat-read/response", dependencies=[Depends(require_api_token)])
+def submit_chat_read_response(body: ChatReadResponse):
+    timestamp = now()
+    with db(write=True) as con:
+        row = con.execute("SELECT id FROM chat_reads WHERE id=?", (body.request_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Chat read request not found or expired.")
+        con.execute(
+            "UPDATE chat_reads SET status='complete', messages_json=?, page_url=?, page_title=?, updated_at=? WHERE id=?",
+            (dumps(body.messages), body.page_url, body.page_title, timestamp, body.request_id),
+        )
+    return {"ok": True, "request_id": body.request_id}
+
+
+@app.get("/bridge/chat-read/{request_id}", dependencies=[Depends(require_api_token)])
+def get_chat_read(request_id: str):
+    with db() as con:
+        row = con.execute("SELECT * FROM chat_reads WHERE id=?", (request_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Chat read request not found.")
+    messages = []
+    if row["messages_json"]:
+        try:
+            messages = json.loads(row["messages_json"])
+        except json.JSONDecodeError:
+            messages = []
+    return {
+        "request_id": row["id"],
+        "status": row["status"],
+        "page_url": row["page_url"] or "",
+        "page_title": row["page_title"] or "",
+        "messages": messages,
+    }
 
 
 @app.post("/bridge/stalled", dependencies=[Depends(require_api_token)])

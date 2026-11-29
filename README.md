@@ -384,6 +384,7 @@ curl -s http://127.0.0.1:18421/tasks/<TASK_ID>/events | python3 -m json.tool
 
 ## Continuous Communication & Advanced Features
 
+- **Read Open Chat Context (`mcporch_read_chat`)**: Instantly read the last `N` messages from your currently open ChatGPT/Claude/Gemini tab without sending a prompt.
 - **20s-Safe Wait Slices + Live Progress**: `mcporch_wait_for_task` waits in safe slices (default `20s`, max `45s`) and returns `still_working=True` with live `bridge_progress` (`stage`, `chars`) so IDE agents never give up on slow responses.
 - **Multi-Turn Follow-Up (`mcporch_ask_followup`)**: Coding agents (and the dashboard **Inspect** modal) can ask follow-up questions in the active Web AI thread, with full `followups` history returned by `GET /tasks/{task_id}`.
 - **Closed-Loop Verification**: Pass `wait_for_verdict=True`, `exit_code`, and `diff_summary` to `mcporch_submit_result` to receive ChatGPT's verification verdict directly.

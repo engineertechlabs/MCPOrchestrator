@@ -235,6 +235,28 @@
       return true;
     }
 
+    if (message.type === "MCPORCH_GET_CHAT_READ_NEXT") {
+      (async () => {
+        const { paused } = await getConfig();
+        if (paused) return { request: null };
+        const hostParam = message.host ? `?host=${encodeURIComponent(String(message.host))}` : "";
+        return apiRequest(`/bridge/chat-read/next${hostParam}`);
+      })()
+        .then(data => sendResponse({ ok: true, data }))
+        .catch(error => sendError(sendResponse, error));
+      return true;
+    }
+
+    if (message.type === "MCPORCH_POST_CHAT_READ_RESPONSE") {
+      apiRequest("/bridge/chat-read/response", {
+        method: "POST",
+        body: JSON.stringify(message.payload || {}),
+      })
+        .then(data => sendResponse({ ok: true, data }))
+        .catch(error => sendError(sendResponse, error));
+      return true;
+    }
+
     if (message.type === "MCPORCH_BRIDGE_STALLED") {
       apiRequest("/bridge/stalled", {
         method: "POST",

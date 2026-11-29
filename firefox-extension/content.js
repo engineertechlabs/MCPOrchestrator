@@ -781,6 +781,45 @@
     }
   }
 
+  function extractVisibleConversation(lastN = 10) {
+    const roleEls = Array.from(document.querySelectorAll("[data-message-author-role]"));
+    if (roleEls.length) {
+      return roleEls.slice(-lastN).map(el => ({
+        role: el.getAttribute("data-message-author-role") || "unknown",
+        text: getMessageText(el).slice(0, 8000),
+      })).filter(m => m.text);
+    }
+    const turns = getConversationTurns();
+    return turns.slice(-lastN).map((el, idx) => ({
+      role: idx % 2 === 0 ? "turn" : "turn",
+      text: getMessageText(el).slice(0, 8000),
+    })).filter(m => m.text);
+  }
+
+  async function handlePendingChatRead() {
+    try {
+      const res = await sendToBackground({
+        type: "MCPORCH_GET_CHAT_READ_NEXT",
+        host: window.location.hostname,
+      });
+      const req = res?.request;
+      if (!req?.request_id) return;
+      const messages = extractVisibleConversation(req.last_n || 10);
+      await sendToBackground({
+        type: "MCPORCH_POST_CHAT_READ_RESPONSE",
+        payload: {
+          request_id: req.request_id,
+          messages,
+          page_url: window.location.href,
+          page_title: document.title || "",
+        },
+      });
+      log("Served open chat context.", `messages=${messages.length}`);
+    } catch (_) {
+      // Non-fatal; normal queue polling continues.
+    }
+  }
+
   async function poll() {
     if (stopped || !isExtensionContextValid()) {
       teardown("Extension context invalidated");
@@ -789,6 +828,7 @@
     if (busy || (!siteAdapter && !location.hostname.endsWith("chatgpt.com"))) {
       return;
     }
+    await handlePendingChatRead();
     if (document.visibilityState !== "visible") {
       return;
     }

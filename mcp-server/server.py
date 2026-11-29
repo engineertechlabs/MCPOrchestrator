@@ -32,6 +32,38 @@ def request(method: str, path: str, **kwargs):
 
 
 @mcp.tool()
+def mcporch_read_chat(
+    last_n: int = 10,
+    host: str = "any",
+    timeout_seconds: int = 15,
+) -> dict:
+    """Read the last N messages directly from the currently open ChatGPT/Claude/Gemini browser tab without sending a prompt."""
+    created = request(
+        "POST",
+        "/bridge/chat-read-request",
+        json={"last_n": max(1, min(int(last_n), 50)), "host": host},
+    )
+    req_id = created["request_id"]
+    deadline = time.monotonic() + max(3, min(int(timeout_seconds), 30))
+    while True:
+        res = request("GET", f"/bridge/chat-read/{req_id}")
+        if res.get("status") == "complete":
+            return {
+                "ok": True,
+                "page_url": res.get("page_url", ""),
+                "page_title": res.get("page_title", ""),
+                "messages": res.get("messages", []),
+            }
+        if time.monotonic() >= deadline:
+            return {
+                "ok": False,
+                "timed_out": True,
+                "hint": "Ensure a ChatGPT/Claude/Gemini tab is open with the MCPOrchestrator extension enabled.",
+            }
+        time.sleep(0.5)
+
+
+@mcp.tool()
 def mcporch_create_task(
     title: str,
     project_path: str,

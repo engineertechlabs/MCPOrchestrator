@@ -97,6 +97,26 @@ class McpServerToolTests(unittest.TestCase):
             self.assertTrue(ans["done"])
             self.assertEqual(ans["reply"], "Use async httpx.")
 
+    def test_read_chat_returns_messages(self) -> None:
+        with mock.patch.object(
+            server,
+            "request",
+            side_effect=[
+                {"request_id": "cr-1", "status": "pending"},
+                {
+                    "request_id": "cr-1",
+                    "status": "complete",
+                    "page_url": "https://chatgpt.com/c/abc",
+                    "page_title": "Design Chat",
+                    "messages": [{"role": "user", "text": "Build X"}],
+                },
+            ],
+        ), mock.patch.object(server.time, "sleep"):
+            res = server.mcporch_read_chat(last_n=5, host="chatgpt.com", timeout_seconds=5)
+            self.assertTrue(res["ok"])
+            self.assertEqual(len(res["messages"]), 1)
+            self.assertEqual(res["messages"][0]["text"], "Build X")
+
 
 if __name__ == "__main__":
     unittest.main()
