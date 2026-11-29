@@ -1510,6 +1510,16 @@
           </div>
 
           <div class="card">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+              <span class="field-label">Quick Templates:</span>
+              <div class="chip-list" style="margin-top:0;">
+                <button type="button" class="project-quick-chip" data-template="feature">Feature Build</button>
+                <button type="button" class="project-quick-chip" data-template="bugfix">Bug Fix</button>
+                <button type="button" class="project-quick-chip" data-template="review">Code Review</button>
+                <button type="button" class="project-quick-chip" data-template="security">Security Audit</button>
+              </div>
+            </div>
+
             <form id="pageCreateTaskForm" class="form-rows">
               <div class="form-split">
                 <div class="inline-field">
@@ -1519,6 +1529,27 @@
                 <div class="inline-field">
                   <label class="field-label" for="pageProjectInput">Project <span class="req">*</span></label>
                   <input id="pageProjectInput" class="input" type="text" placeholder="/home/user/projects/myapp" required />
+                </div>
+              </div>
+
+              <div class="form-split">
+                <div class="inline-field">
+                  <label class="field-label" for="plannerHostSelect">Planner AI</label>
+                  <select id="plannerHostSelect" class="select">
+                    <option value="any">Any Open Tab</option>
+                    <option value="chatgpt.com">ChatGPT</option>
+                    <option value="claude.ai">Claude</option>
+                    <option value="gemini.google.com">Gemini</option>
+                  </select>
+                </div>
+                <div class="inline-field">
+                  <label class="field-label" for="verifierHostSelect">Verifier AI</label>
+                  <select id="verifierHostSelect" class="select">
+                    <option value="any">Any Open Tab</option>
+                    <option value="chatgpt.com">ChatGPT</option>
+                    <option value="claude.ai">Claude</option>
+                    <option value="gemini.google.com">Gemini</option>
+                  </select>
                 </div>
               </div>
 
@@ -1803,7 +1834,11 @@
           <h3 id="inspectTitle" style="margin:0;font-size:16px;">Task Details</h3>
           <div id="inspectMeta" style="font-size:12px;color:var(--muted);margin-top:3px;"></div>
         </div>
-        <button id="closeInspectBtn" class="btn-ghost">Close</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="cloneTaskBtn" class="btn-ghost">Clone</button>
+          <button type="button" id="exportMdBtn" class="btn-ghost">Export .md</button>
+          <button id="closeInspectBtn" class="btn-ghost">Close</button>
+        </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;">
         <div>
@@ -1839,6 +1874,7 @@
     let pollTimer = null;
     let activeStream = null;
     let inspectedTaskId = null;
+    let inspectedTaskData = null;
 
     const $ = (id) => document.getElementById(id);
 
@@ -2117,6 +2153,7 @@ Bridge & Agent Endpoints:
           apiFetch(`/tasks/${encodeURIComponent(taskId)}`),
           apiFetch(`/tasks/${encodeURIComponent(taskId)}/events`),
         ]);
+        inspectedTaskData = task;
         $("inspectTitle").textContent = task.title || taskId;
         $("inspectMeta").textContent = `ID: ${task.id ?? task.task_id ?? taskId} · Status: ${task.status} · Project: ${task.project_path || "-"}`;
         $("inspectPayload").textContent = JSON.stringify(task, null, 2);
@@ -2139,7 +2176,7 @@ Bridge & Agent Endpoints:
       }
     }
 
-    async function submitTask({ title, project_path, objective, acceptance_criteria, msgEl, btnEl, resetFn }) {
+    async function submitTask({ title, project_path, objective, acceptance_criteria, planner_host = "any", verifier_host = "any", msgEl, btnEl, resetFn }) {
       if (!acceptance_criteria || !acceptance_criteria.length) {
         msgEl.className = "form-msg err";
         msgEl.textContent = "Please add at least one acceptance criterion.";
@@ -2152,7 +2189,7 @@ Bridge & Agent Endpoints:
         const created = await apiFetch("/tasks", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title, project_path, objective, acceptance_criteria }),
+          body: JSON.stringify({ title, project_path, objective, acceptance_criteria, planner_host, verifier_host }),
         });
         msgEl.className = "form-msg ok";
         msgEl.textContent = `Queued ${created.task_id}`;
@@ -2256,6 +2293,8 @@ Bridge & Agent Endpoints:
         project_path: $("pageProjectInput").value.trim(),
         objective: $("pageObjectiveInput").value.trim(),
         acceptance_criteria: [...pageCriteriaItems],
+        planner_host: $("plannerHostSelect").value,
+        verifier_host: $("verifierHostSelect").value,
         msgEl: $("pageFormMsg"),
         btnEl: $("pageQueueBtn"),
         resetFn: () => {
@@ -2265,6 +2304,42 @@ Bridge & Agent Endpoints:
           $("pageObjectiveCount").textContent = "0 / 12000";
         },
       });
+    });
+
+    const TASK_TEMPLATES = {
+      feature: {
+        title: "Implement new feature: ",
+        objective: "Design and implement the requested feature cleanly, following existing repository conventions, with unit tests covering happy paths and edge cases.",
+        criteria: ["Implementation matches requirements", "Unit tests added and passing", "No regressions in existing test suite"],
+      },
+      bugfix: {
+        title: "Fix bug: ",
+        objective: "Reproduce the reported bug, identify the root cause, apply a minimal and safe fix, and add a regression test.",
+        criteria: ["Root cause identified", "Fix verified with reproduction steps", "Regression test added and passing"],
+      },
+      review: {
+        title: "Code review and refactor: ",
+        objective: "Review the target module for readability, duplication, error handling, and edge-case safety. Refactor cleanly without changing external behavior.",
+        criteria: ["Duplicated or dead code cleaned up", "Edge cases guarded", "All existing tests pass"],
+      },
+      security: {
+        title: "Security audit and hardening: ",
+        objective: "Audit the target component for auth, input validation, path traversal, XSS, injection, and secret-handling flaws, and fix any issues found.",
+        criteria: ["Security findings documented and fixed", "Input/auth boundaries verified", "Security regression tests pass"],
+      },
+    };
+
+    document.addEventListener("click", (e) => {
+      const tplBtn = e.target.closest("[data-template]");
+      if (!tplBtn) return;
+      const tpl = TASK_TEMPLATES[tplBtn.getAttribute("data-template")];
+      if (!tpl) return;
+      $("pageTitleInput").value = tpl.title;
+      $("pageObjectiveInput").value = tpl.objective;
+      $("pageObjectiveCount").textContent = `${tpl.objective.length} / 12000`;
+      pageCriteriaItems = [...tpl.criteria];
+      renderCriteriaList(pageCriteriaItems, "pageCriteriaChips", "data-rm-page-crit");
+      $("pageTitleInput").focus();
     });
 
     // Shared Filter Tabs
@@ -2335,6 +2410,57 @@ Bridge & Agent Endpoints:
     });
 
     $("closeInspectBtn").addEventListener("click", closeInspectModal);
+    $("cloneTaskBtn").addEventListener("click", () => {
+      if (!inspectedTaskData) return;
+      $("pageTitleInput").value = `${inspectedTaskData.title || ""} (Copy)`.slice(0, 160);
+      $("pageProjectInput").value = inspectedTaskData.project_path || "";
+      $("pageObjectiveInput").value = inspectedTaskData.objective || "";
+      $("pageObjectiveCount").textContent = `${$("pageObjectiveInput").value.length} / 12000`;
+      pageCriteriaItems = Array.isArray(inspectedTaskData.acceptance_criteria) ? [...inspectedTaskData.acceptance_criteria] : [];
+      renderCriteriaList(pageCriteriaItems, "pageCriteriaChips", "data-rm-page-crit");
+      $("plannerHostSelect").value = inspectedTaskData.planner_host || "any";
+      $("verifierHostSelect").value = inspectedTaskData.verifier_host || "any";
+      closeInspectModal();
+      switchPage("new-task");
+    });
+
+    $("exportMdBtn").addEventListener("click", () => {
+      if (!inspectedTaskData) return;
+      const t = inspectedTaskData;
+      const md = [
+        `# ${t.title || t.id}`,
+        ``,
+        `- **Task ID:** \`${t.id}\``,
+        `- **Status:** \`${t.status}\``,
+        `- **Project:** \`${t.project_path || "-"}\``,
+        `- **Planner / Verifier:** \`${t.planner_host || "any"}\` / \`${t.verifier_host || "any"}\``,
+        ``,
+        `## Objective`,
+        t.objective || "",
+        ``,
+        `## Acceptance Criteria`,
+        ...(Array.isArray(t.acceptance_criteria) ? t.acceptance_criteria.map((c) => `- ${c}`) : []),
+        ``,
+        `## Plan`,
+        typeof t.plan === "string" ? t.plan : JSON.stringify(t.plan || "", null, 2),
+        ``,
+        `## Execution Report`,
+        "```json",
+        JSON.stringify(t.execution_report || {}, null, 2),
+        "```",
+        ``,
+        `## Verification`,
+        "```json",
+        JSON.stringify(t.verification || {}, null, 2),
+        "```",
+      ].join("\n");
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `mcporchestrator-${String(t.id || "task").slice(0, 8)}.md`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
     $("inspectFollowupBtn").addEventListener("click", async () => {
       if (!inspectedTaskId) return;
       const question = $("inspectFollowupInput").value.trim();

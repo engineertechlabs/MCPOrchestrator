@@ -844,6 +844,7 @@
       const result = await sendToBackground({
         type: "MCPORCH_GET_NEXT",
         ownerId: OWNER_ID,
+        host: window.location.hostname,
       });
 
       const message = unwrapQueueResponse(result);

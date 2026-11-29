@@ -231,6 +231,39 @@ def cmd_uninstall_service(args: argparse.Namespace) -> int:
     return 1
 
 
+def cmd_watch(args: argparse.Namespace) -> int:
+    url = args.url.rstrip("/")
+    token = args.token or os.environ.get("MCPORCH_API_TOKEN", "").strip()
+    headers = {"X-MCPOrch-Token": token} if token else {}
+    last_line = ""
+    try:
+        with httpx.Client(timeout=None) as client:
+            with client.stream("GET", f"{url}/tasks/{args.task_id}/stream", headers=headers) as resp:
+                resp.raise_for_status()
+                for line in resp.iter_lines():
+                    if not line.startswith("data: "):
+                        continue
+                    snap = json.loads(line[6:])
+                    prog = snap.get("bridge_progress") or {}
+                    prog_str = (
+                        f" | bridge={prog.get('progress_stage')} ({prog.get('progress_chars', 0)} chars)"
+                        if prog.get("progress_stage")
+                        else ""
+                    )
+                    summary = f"[{snap.get('status')}] {snap.get('title', args.task_id)}{prog_str}"
+                    if summary != last_line:
+                        print(summary, flush=True)
+                        last_line = summary
+                    if snap.get("status") in ("complete", "failed", "manual_review"):
+                        return 0
+    except KeyboardInterrupt:
+        return 0
+    except Exception as exc:
+        print(f"Watch failed: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mcporchestrator", description="MCPOrchestrator local server CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -254,6 +287,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_uninst = sub.add_parser("uninstall-service", help="Remove the MCPOrchestrator user-level OS background service")
     p_uninst.add_argument("--dry-run", action="store_true")
     p_uninst.set_defaults(func=cmd_uninstall_service)
+
+    p_watch = sub.add_parser("watch", help="Stream live status and Web AI progress for a task")
+    p_watch.add_argument("task_id", help="Task ID to watch")
+    p_watch.add_argument("--url", default=f"http://{DEFAULT_HOST}:{DEFAULT_PORT}")
+    p_watch.add_argument("--token", default="")
+    p_watch.set_defaults(func=cmd_watch)
 
     return parser
 

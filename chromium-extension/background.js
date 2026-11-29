@@ -227,7 +227,8 @@
           }
         }
         const workerId = `chatgpt-ext-tab-${tabId ?? "unknown"}`;
-        return apiRequest(`/bridge/next?worker_id=${encodeURIComponent(workerId)}`);
+        const hostParam = message.host ? `&host=${encodeURIComponent(String(message.host))}` : "";
+        return apiRequest(`/bridge/next?worker_id=${encodeURIComponent(workerId)}${hostParam}`);
       })()
         .then(data => sendResponse({ ok: true, data }))
         .catch(error => sendError(sendResponse, error));
@@ -261,6 +262,15 @@
       })
         .then(async data => {
           await retryTracker.clear(message.payload?.message_id);
+          if (chrome?.notifications?.create && (message.payload?.kind === "verify" || message.payload?.kind === "plan")) {
+            chrome.notifications.create({
+              type: "basic",
+              title: "MCPOrchestrator",
+              message: message.payload.kind === "verify"
+                ? `Verification response submitted for task ${String(message.payload.task_id || "").slice(0, 8)}`
+                : `Plan generated for task ${String(message.payload.task_id || "").slice(0, 8)}`,
+            });
+          }
           sendResponse({ ok: true, data });
         })
         .catch(error => sendError(sendResponse, error));

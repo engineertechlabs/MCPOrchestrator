@@ -6,7 +6,9 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
 import time
+import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any
@@ -121,6 +123,27 @@ def event(con: sqlite3.Connection, task_id: str, kind: str, payload: Any) -> Non
     )
 
 
+def notify_webhook(event_name: str, payload: dict[str, Any]) -> None:
+    webhook_url = os.environ.get("MCPORCH_WEBHOOK_URL", "").strip()
+    if not webhook_url or not webhook_url.startswith(("http://", "https://")):
+        return
+
+    def _send() -> None:
+        try:
+            body = json.dumps({"event": event_name, **payload}).encode("utf-8")
+            req = urllib.request.Request(
+                webhook_url,
+                data=body,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            urllib.request.urlopen(req, timeout=5)
+        except Exception:
+            pass
+
+    threading.Thread(target=_send, daemon=True).start()
+
+
 def queue_chatgpt(con: sqlite3.Connection, task_id: str, kind: str, prompt: str) -> int:
     cur = con.execute(
         "INSERT INTO bridge_queue(task_id,kind,prompt,status,created_at) VALUES(?,?,?, 'pending',?)",
@@ -159,6 +182,8 @@ def init_db() -> None:
                 "last_error": "TEXT",
                 "followup_response": "TEXT",
                 "followup_updated_at": "REAL",
+                "planner_host": "TEXT NOT NULL DEFAULT 'any'",
+                "verifier_host": "TEXT NOT NULL DEFAULT 'any'",
             },
             "bridge_queue": {
                 "lease_token": "TEXT",
@@ -183,11 +208,24 @@ def init_db() -> None:
 init_db()
 
 
+ALLOWED_AI_HOSTS = {"any", "chatgpt.com", "claude.ai", "gemini.google.com"}
+
+
 class TaskCreate(BaseModel):
     title: str = Field(min_length=3, max_length=160)
     project_path: str = Field(min_length=1, max_length=1000)
     objective: str = Field(min_length=10, max_length=12000)
     acceptance_criteria: list[str] = Field(min_length=1, max_length=30)
+    planner_host: str = Field(default="any", max_length=64)
+    verifier_host: str = Field(default="any", max_length=64)
+
+    @field_validator("planner_host", "verifier_host")
+    @classmethod
+    def validate_ai_host(cls, value: str) -> str:
+        cleaned = (value or "any").strip().lower()
+        if cleaned not in ALLOWED_AI_HOSTS:
+            raise ValueError(f"AI host must be one of {sorted(ALLOWED_AI_HOSTS)}.")
+        return cleaned
 
     @field_validator("title", "project_path", "objective")
     @classmethod
@@ -391,10 +429,10 @@ def create_task(body: TaskCreate):
                 f"Task {active['id']} is already active for project '{body.project_path}'.",
             )
         con.execute("""
-            INSERT INTO tasks(id,title,project_path,objective,acceptance_criteria,status,created_at,updated_at)
-            VALUES(?,?,?,?,?,'planning',?,?)
+            INSERT INTO tasks(id,title,project_path,objective,acceptance_criteria,status,planner_host,verifier_host,created_at,updated_at)
+            VALUES(?,?,?,?,?,'planning',?,?,?,?)
         """, (task_id, body.title, body.project_path, body.objective,
-              dumps(body.acceptance_criteria), timestamp, timestamp))
+              dumps(body.acceptance_criteria), body.planner_host, body.verifier_host, timestamp, timestamp))
         prompt = f"""You are the planning and reasoning stage of MCPOrchestrator.
 Prepare a precise plan for the executing MCP agent. Do not claim to have edited files or run tests.
 Return:
@@ -596,8 +634,12 @@ def reset_bridge_lease(task_id: str):
 
 
 @app.get("/bridge/next", dependencies=[Depends(require_api_token)])
-def bridge_next(worker_id: str = Query(default="chatgpt-extension", min_length=1, max_length=100)):
+def bridge_next(
+    worker_id: str = Query(default="chatgpt-extension", min_length=1, max_length=100),
+    host: str | None = Query(default=None, max_length=64),
+):
     timestamp = now()
+    clean_host = host.strip().lower() if host else None
     with db(write=True) as con:
         # Expired deliveries are made available again after a worker/browser crash.
         con.execute(
@@ -605,15 +647,28 @@ def bridge_next(worker_id: str = Query(default="chatgpt-extension", min_length=1
             "WHERE status='delivered' AND (lease_expires_at IS NULL OR lease_expires_at < ?)",
             (timestamp,),
         )
-        row = con.execute(
-            "SELECT b.*, t.project_path FROM bridge_queue b "
-            "JOIN tasks t ON t.id = b.task_id "
-            "WHERE b.status='pending' AND ("
-            "  (b.kind IN ('plan','verify') AND t.status IN ('planning','verifying')) "
-            "  OR (b.kind='followup' AND t.status NOT IN ('complete','failed'))"
-            ") "
-            "ORDER BY b.id LIMIT 1"
-        ).fetchone()
+        if clean_host:
+            row = con.execute(
+                "SELECT b.*, t.project_path FROM bridge_queue b "
+                "JOIN tasks t ON t.id = b.task_id "
+                "WHERE b.status='pending' AND ("
+                "  (b.kind='plan' AND t.status='planning' AND (t.planner_host='any' OR t.planner_host=?)) "
+                "  OR (b.kind='verify' AND t.status='verifying' AND (t.verifier_host='any' OR t.verifier_host=?)) "
+                "  OR (b.kind='followup' AND t.status NOT IN ('complete','failed'))"
+                ") "
+                "ORDER BY b.id LIMIT 1",
+                (clean_host, clean_host),
+            ).fetchone()
+        else:
+            row = con.execute(
+                "SELECT b.*, t.project_path FROM bridge_queue b "
+                "JOIN tasks t ON t.id = b.task_id "
+                "WHERE b.status='pending' AND ("
+                "  (b.kind IN ('plan','verify') AND t.status IN ('planning','verifying')) "
+                "  OR (b.kind='followup' AND t.status NOT IN ('complete','failed'))"
+                ") "
+                "ORDER BY b.id LIMIT 1"
+            ).fetchone()
         if not row:
             return {"message": None}
         token = secrets.token_urlsafe(24)
@@ -789,6 +844,11 @@ def bridge_response(body: BridgeResponse):
                 )
                 event(con, body.task_id, "verification_verdict",
                       {"verdict": verdict, "status": status, "retry_count": next_retry})
+                if status in ("complete", "manual_review", "failed"):
+                    notify_webhook(
+                        f"task_{status}",
+                        {"task_id": body.task_id, "verdict": verdict, "status": status, "retry_count": next_retry},
+                    )
         else:
             raise HTTPException(400, f"Unsupported bridge message kind: {row['kind']}")
     return {"ok": True, "status": "accepted", "max_retries": MAX_RETRIES}
