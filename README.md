@@ -1,74 +1,140 @@
 # MCPOrchestrator
 
 [![CI](https://github.com/engineertechlabs/MCPOrchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/engineertechlabs/MCPOrchestrator/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/version-v1.0.0-blue.svg)](https://github.com/engineertechlabs/MCPOrchestrator/releases/tag/v1.0.0)
+[![PyPI](https://img.shields.io/pypi/v/mcporch?color=blue&label=PyPI%20mcporch)](https://pypi.org/project/mcporch/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-3776ab.svg)](https://www.python.org/)
 [![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-blueviolet.svg)](https://modelcontextprotocol.io/)
 
-**MCPOrchestrator** is a local-first AI orchestration bridge that connects:
-1. **ChatGPT, Claude, or Gemini Web** (for planning and independent verification) via a Manifest V3 browser extension,
-2. **Any MCP-compatible AI coding agent** (Antigravity, Cursor, Claude Code, etc.) via a standard stdio FastMCP server, and
-3. **A FastAPI + SQLite orchestrator** that manages tasks, leases, retries, and event history on `127.0.0.1:18421`.
+**MCPOrchestrator** (`mcporch`) is a local-first AI orchestration bridge that connects your **Web AI browser sessions** (**ChatGPT**, **Claude**, and **Gemini**) with **any MCP-compatible coding agent** (**Antigravity**, **Cursor**, **Claude Code**, **Windsurf**, **Cline**, etc.) through a lightweight FastAPI + SQLite server and web dashboard.
+
+Instead of manually copy-pasting prompts between your browser AI and your IDE, MCPOrchestrator lets your Web AI act as an **independent planner & verifier** while your coding agent **implements, tests, asks follow-up questions, and fixes defects** in a continuous loop.
+
+> [!IMPORTANT]
+> ### Important Boundaries & Security Model
+> - **No API keys required or scraped:** The browser extension works directly inside your own logged-in **ChatGPT** (`chatgpt.com`), **Claude** (`claude.ai`), or **Gemini** (`gemini.google.com`) browser tab.
+> - **Local-first by design:** The orchestrator runs strictly on `127.0.0.1:18421` with Host-header DNS-rebinding protection, Content Security Policy headers, restricted system-path checks, and optional bearer authentication (`MCPORCH_API_TOKEN`).
+> - **Strict separation of duties:** The backend server **never** executes shell commands or edits files. Only your local MCP coding agent touches your repository.
+> - **Per-project queue isolation:** Only one active task runs per `project_path` at a time, preventing concurrent agents from overwriting each other's changes.
+
+---
+
+## Dashboard Preview
+
+![MCPOrchestrator Dashboard](docs/dashboard-preview.png)
+
+---
 
 ## Quick Start (`pip install mcporch`)
 
 ```bash
-# 1. Install the package
+# 1. Install the Python package (includes backend, dashboard, and MCP server)
 pip install mcporch
 
-# 2. Extract Chromium & Firefox extensions + print MCP config
+# 2. Extract the Chromium & Firefox extensions and print your MCP config
 mcporchestrator setup
 
 # 3. Start the local server (or run: mcporchestrator install-service)
 mcporchestrator start
 ```
 
+Open the dashboard at **`http://127.0.0.1:18421/`**.
+
+### Load the Browser Extension
+`mcporchestrator setup` extracts ready-to-load extension folders to `~/.mcporchestrator/extensions/`:
+
+- **Chrome / Brave / Edge:** Open `chrome://extensions` (or `brave://extensions`), enable **Developer mode**, click **Load unpacked**, and select `~/.mcporchestrator/extensions/chromium`.
+- **Firefox:** Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on...**, and select `~/.mcporchestrator/extensions/firefox/manifest.json`.
+
+Then open and stay logged in to **https://chatgpt.com**, **https://claude.ai**, or **https://gemini.google.com**.
+
+### Connect Your MCP Coding Agent
+
+Add `mcporchestrator-mcp` to your IDE's MCP client configuration (Antigravity, Cursor, Claude Code, Windsurf, etc.):
+
+```json
+{
+  "mcpServers": {
+    "mcporchestrator": {
+      "command": "mcporchestrator-mcp"
+    }
+  }
+}
+```
+
 ---
 
 ## Architecture
 
-```text
-+-------------------+       HTTP (127.0.0.1:18421)       +------------------------+
-|  FastAPI Backend  | <-------------------------------> |   Browser Extension    |
-|  + SQLite Queue   |   GET /bridge/next                |  (Chromium /   |
-|  (backend/app.py) |   POST /bridge/response           |   Firefox/Safari)      |
-+-------------------+   POST /bridge/release            +-----------+------------+
-         ^                                                          |
-         | HTTP (httpx)                                             | DOM Automation
-         v                                                          v
-+-------------------+       stdio (MCP)                 +------------------------+
-|   FastMCP Server  | <-------------------------------> |  https://chatgpt.com/  |
-| (mcp-server/ |   mcporch_get_task               |  (Logged-in Session)   |
-|     server.py)    |   mcporch_heartbeat              +------------------------+
-+-------------------+   mcporch_submit_result
-         ^
-         |
-         v
-+-------------------+
-|  MCP AI Client    |
-| (Any MCP-Enabled  |
-|   Coding Agent)   |
-+-------------------+
+```mermaid
+flowchart LR
+    Agent["MCP Coding Agent\n(Antigravity, Cursor, Claude Code, etc.)"] <-->|"stdio (MCP)\n10 Tools"| MCP["FastMCP Server\n(mcporch_mcp / mcp-server/server.py)"]
+    MCP <-->|"HTTP + SSE\n127.0.0.1:18421"| Backend["FastAPI + SQLite Orchestrator\n(backend/app.py)"]
+    UI["Web Dashboard\n(mcporchestrator.html)"] <-->|"REST + SSE"| Backend
+    Backend <-->|"HTTP Leases & Progress\n/bridge/*"| Ext["Browser Extension\n(Chromium & Firefox MV3)"]
+    Ext <-->|"DOM Automation\n+ Open Chat Reader"| WebAI["Web AI Tabs\nChatGPT · Claude · Gemini"]
 ```
-
-### Task Lifecycle
-
-1. **Create task (`POST /tasks`)**: Stores the task in SQLite (`status = planning`) and queues a `plan` prompt in `bridge_queue`.
-2. **ChatGPT planning**: The browser extension polls `GET /bridge/next`, injects the prompt into an open, empty `chatgpt.com` composer, submits it, waits for streaming completion, and posts the plan to `POST /bridge/response` (`status = agent_pending`).
-3. **Agent execution**: Your MCP-enabled AI tool calls `mcporch_get_task` (`GET /agent/next`), receives the plan and a 15-minute `lease_token`, implements and tests the work locally, optionally extends the lease via `mcporch_heartbeat`, and submits evidence via `mcporch_submit_result` (`POST /agent/report`, `status = verifying`).
-4. **Independent verification**: MCPOrchestrator queues a `verify` prompt for ChatGPT containing the acceptance criteria and execution report. ChatGPT returns a structured JSON verdict:
-   - `PASS` (all criteria explicitly `PASS`) → `complete`
-   - `NEEDS_REWORK` → increments `retry_count` (up to `MAX_RETRIES`, default `3`) and returns to `agent_pending` with corrective instructions; exceeds max retries → `failed`
-   - `FAIL` / unparseable verdict → `manual_review`
 
 ---
 
-## Important Boundary
+## Task Lifecycle & Continuous Loop
 
-- The browser extension automates the `https://chatgpt.com/` web UI; it is **not** an official ChatGPT API and relies on page DOM selectors.
-- Keep one `chatgpt.com` tab open, logged in, visible, and with an empty composer when running tasks.
-- Do **not** use this tool to bypass authentication, CAPTCHAs, rate limits, or security prompts.
+```mermaid
+flowchart TD
+    Create["Create Task (POST /tasks or MCP)"] -->|"depends_on_task_id active"| WaitDep["waiting_dependency"]
+    WaitDep -->|"Parent completes"| Plan["planning\n(Web AI generates plan)"]
+    Create -->|"No pending dependency"| Plan
+    Plan -->|"Extension submits plan"| Pending["agent_pending\n(Ready for Coding Agent)"]
+    Pending -->|"mcporch_get_task"| Exec["executing\n(Agent edits code & runs tests)"]
+    Exec -->|"mcporch_ask_followup"| Followup["Active Web AI Follow-Up\n(Same open conversation)"]
+    Followup --> Exec
+    Exec -->|"mcporch_submit_result"| Verify["verifying\n(Web AI checks acceptance criteria)"]
+    Verify -->|"PASS (all criteria met)"| Complete["complete"]
+    Verify -->|"NEEDS_REWORK (retries < max)"| Pending
+    Verify -->|"FAIL / max retries / stalled"| Review["manual_review / failed"]
+```
+
+---
+
+## MCP Tools Reference (`mcporchestrator-mcp`)
+
+| Tool | Purpose | Key Parameters |
+| --- | --- | --- |
+| `mcporch_read_chat` | Instantly read the last `N` messages from your open ChatGPT/Claude/Gemini tab without sending a prompt | `last_n=10`, `host="any"`, `timeout_seconds=15` |
+| `mcporch_create_task` | Create a new task and queue its planning prompt | `title`, `project_path`, `objective`, `acceptance_criteria` |
+| `mcporch_wait_for_task` | Wait in 20s-safe slices (`still_working=True` + live `bridge_progress` when Web AI is still typing) | `task_id`, `target_statuses`, `timeout_seconds=20` |
+| `mcporch_ask_followup` | Ask a follow-up question inside the active Web AI thread and receive its reply | `task_id`, `question`, `context`, `wait_for_reply=True` |
+| `mcporch_get_task` | Lease the next `agent_pending` task (optionally filtered by `project_path`) | `project_path=None` |
+| `mcporch_heartbeat` | Extend the active execution lease during long builds or test runs | `task_id`, `lease_token` |
+| `mcporch_submit_result` | Submit execution summary, test results, `exit_code`, and `diff_summary` for verification | `task_id`, `lease_token`, `summary`, `wait_for_verdict=False` |
+| `mcporch_task_status` | Inspect current status, plan, follow-ups, `bridge_progress`, and verification verdict | `task_id` |
+| `mcporch_list_tasks` | List recent tasks across the queue | `limit=20` |
+| `mcporch_cancel_task` | Cancel an active task (`manual_review`) and free its queue | `task_id`, `reason` |
+
+---
+
+## Key Features
+
+- **Read Open Chat Context (`mcporch_read_chat`):** Already discussed an architecture with ChatGPT, Claude, or Gemini in your browser? Your coding agent can pull the last `N` messages from that open tab in under a second before writing a single line of code.
+- **No More 20–30s Timeout Drops:** `content.js` streams live progress pings (`POST /bridge/progress` with character counts and elapsed seconds), while `mcporch_wait_for_task` returns in safe `20s` slices with `still_working=True` so IDE agents never give up early on slow connections.
+- **Cross-Model Routing:** Choose `Any Open Tab`, `chatgpt.com`, `claude.ai`, or `gemini.google.com` separately for `planner_host` and `verifier_host` (e.g., plan with Claude, verify independently with ChatGPT).
+- **Task Dependency Chaining:** Pass `depends_on_task_id` on `POST /tasks` to hold follow-up tasks in `waiting_dependency` until the parent task reaches `complete`.
+- **Automatic Stall Recovery:** If a browser AI tab hits a network error banner or stalls after submission, `POST /bridge/stalled` immediately requeues or escalates to `manual_review` instead of waiting 15 minutes for lease expiry.
+- **Dashboard Productivity Tools:** Includes one-click **Task Templates** (*Feature Build*, *Bug Fix*, *Code Review*, *Security Audit*), **Clone Task**, **Export `.md`** report, live **SSE streaming** in the Inspect modal, and an interactive **Follow-Up** composer.
+- **Webhook & Desktop Notifications:** Browser notifications on plan/verdict completion plus optional `MCPORCH_WEBHOOK_URL` JSON alerts.
+
+---
+
+## CLI Commands
+
+```bash
+mcporchestrator setup                     # Extract extensions + open setup guide
+mcporchestrator start [--port 18421]      # Start the FastAPI server + dashboard
+mcporchestrator status                    # Check backend health
+mcporchestrator watch <TASK_ID>           # Stream live SSE status & progress in terminal
+mcporchestrator install-service           # Install user-level systemd / launchd / Windows task
+mcporchestrator uninstall-service         # Remove background service
+```
 
 ---
 
@@ -76,297 +142,19 @@ mcporchestrator start
 
 ```text
 MCPOrchestrator/
-├── mcp-server/
-│   ├── requirements.txt       # MCP server Python dependencies (mcp, httpx)
-│   └── server.py              # Stdio FastMCP server exposing MCPOrchestrator tools
 ├── backend/
-│   ├── __init__.py
-│   └── app.py                 # FastAPI orchestrator, SQLite schema, lease & retry logic
-├── chromium-extension/          # Manifest V3 extension for Chromium browsers (v1.0.0)
-│   ├── background.js          # Service worker: localhost API proxy & tab lock cleanup
-│   ├── bridge_utils.js        # ProseMirror extraction, prompt verification, state machine
-│   ├── content.js             # ChatGPT DOM lifecycle, insertion, submission, capture
-│   ├── coordinator.js         # Serialized cross-tab lock & bounded retry/backoff tracker
-│   └── manifest.json
-├── firefox-extension/         # Manifest V3 extension for Firefox 109+ (v1.0.0)
-│   ├── background.js
-│   ├── bridge_utils.js
-│   ├── content.js
-│   ├── coordinator.js
-│   └── manifest.json
-├── tests/
-│   ├── bridge.test.js         # Extension unit tests (Node.js built-in node:test)
-│   └── test_backend.py        # Backend API & lease tests (Python unittest)
-├── CONTRIBUTING.md
-├── LICENSE                    # MIT License
-├── README.md
-└── requirements.txt           # Backend Python dependencies
-```
-
----
-
-## Prerequisites
-
-- **OS**: Linux, macOS, or Windows
-- **Python**: 3.11 or newer (`python3 --version` / `python --version`)
-- **Node.js**: 20 or newer (`node --version`) — only needed to run extension unit tests and syntax checks
-- **Browser**:
-  - Chromium-based: **any Chromium-based browser**
-  - **Firefox** 109+
-  - **Safari** (macOS, via Apple's web extension converter)
-- **AI Client**: Any tool supporting **MCP** over stdio (any MCP-compatible AI coding client, etc.)
-
----
-
-## Step 1 — Backend Setup
-
-### 1.1 Clone the repository
-
-```bash
-git clone https://github.com/engineertechlabs/MCPOrchestrator.git
-cd MCPOrchestrator
-```
-
-### 1.2 Create a Python virtual environment and install dependencies
-
-**Linux / macOS:**
-
-```bash
-# Create an isolated virtual environment inside .venv/
-python3 -m venv .venv
-
-# Activate the virtual environment in your current shell
-source .venv/bin/activate
-
-# Install FastAPI, Uvicorn, Pydantic, and HTTPX
-pip install -r requirements.txt
-```
-
-**Windows (PowerShell):**
-
-```powershell
-# Create an isolated virtual environment inside .venv\
-python -m venv .venv
-
-# Activate the virtual environment in PowerShell
-.\.venv\Scripts\Activate.ps1
-
-# Install FastAPI, Uvicorn, Pydantic, and HTTPX
-pip install -r requirements.txt
-```
-
-### 1.3 Start the FastAPI backend (CLI or OS background service)
-
-You can run the generalized CLI directly via `python -m backend.cli` (or install `mcporchestrator` into your venv with `pip install -e .`):
-
-```bash
-# Start in the foreground (Linux, macOS, Windows)
-python -m backend.cli start
-```
-
-Or install it as a **native user-level background service** (no `sudo` or Administrator rights required):
-- **Linux**: `~/.config/systemd/user/mcporchestrator.service` (`systemd --user`)
-- **macOS**: `~/Library/LaunchAgents/com.mcporchestrator.server.plist` (`launchd`)
-- **Windows**: `MCPOrchestratorServer` in Task Scheduler (`ONLOGON` via `pythonw.exe`)
-
-```bash
-# Install and start the background service
-python -m backend.cli install-service
-
-# Check server health
-python -m backend.cli status
-
-# Stop and remove the background service
-python -m backend.cli uninstall-service
-```
-
-*(You can also pass `--port`, `--host`, `--reload`, or `--dry-run` on `install-service` / `uninstall-service`.)*
-
-**Optional environment variables:**
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `MCPORCH_DB` | `backend/mcporchestrator.sqlite3` | Custom path for the SQLite database file |
-| `MCPORCH_PORT` | `18421` | Local HTTP port for the backend |
-| `MCPORCH_API_TOKEN` | _(empty)_ | Optional shared secret token (`X-MCPOrchestrator-Token` / `Bearer`) |
-| `MCPORCH_MAX_RETRIES` | `3` | Maximum automatic `NEEDS_REWORK` retries per task |
-
-### 1.4 Verify the backend is running
-
-```bash
-curl -s http://127.0.0.1:18421/health
-```
-
-Expected output:
-
-```json
-{"ok":true,"service":"mcporchestrator","version":"1.0.0"}
-```
-
-Interactive Swagger API docs are also available at `http://127.0.0.1:18421/docs`.
-
----
-
-## Step 2 — Browser Extension Setup
-
-### Option A: Chromium-based browsers (any Chromium-based browser)
-
-1. Open your browser's extension page:
-   - Chromium: `chrome://extensions` (or `brave://extensions` / `edge://extensions`)
-   - Brave: `brave://extensions`
-   - Edge: `edge://extensions`
-2. Enable **Developer mode** (top-right toggle).
-3. Click **Load unpacked** and select the `chromium-extension/` folder inside `MCPOrchestrator`.
-4. Open `https://chatgpt.com/`, log in, and open a conversation with an empty composer.
-
-### Option B: Firefox (109+)
-
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on...**.
-3. Select `firefox-extension/manifest.json` inside `MCPOrchestrator`.
-4. Open `https://chatgpt.com/`, log in, and keep that tab visible with an empty composer.
-
-### Option C: Safari (macOS)
-
-Convert the Chromium extension into a Safari Web Extension Xcode project:
-
-```bash
-xcrun safari-web-extension-converter chromium-extension/
-```
-
-Build and enable the resulting extension in Safari Settings → Extensions, granting access to `chatgpt.com` and `127.0.0.1`.
-
-### Multi-Tab & Draft Safety Behavior
-
-- Only **one** `chatgpt.com` tab can acquire the processing lock (`chrome.storage.session`, 60s TTL, 20s heartbeat) at a time.
-- Hidden/background tabs and tabs with an existing user draft or attachment are skipped automatically and never overwritten.
-- Closing, reloading, or navigating away from the active tab releases the lock immediately.
-
----
-
-## Step 3 — MCP Server Setup (Any MCP-Compatible AI Tool)
-
-### 3.1 Install MCP server dependencies
-
-With your `.venv` activated:
-
-```bash
-pip install -r mcp-server/requirements.txt
-```
-
-### 3.2 Add MCPOrchestrator to your AI tool's MCP configuration
-
-Replace `/ABSOLUTE/PATH/TO/MCPOrchestrator` with the full path to your cloned folder.
-
-**Linux / macOS:**
-
-```json
-{
-  "mcpServers": {
-    "mcporchestrator": {
-      "command": "/ABSOLUTE/PATH/TO/MCPOrchestrator/.venv/bin/python",
-      "args": ["/ABSOLUTE/PATH/TO/MCPOrchestrator/mcp-server/server.py"],
-      "env": {
-        "MCPORCH_URL": "http://127.0.0.1:18421"
-      }
-    }
-  }
-}
-```
-
-**Windows (use double backslashes `\\` in JSON):**
-
-```json
-{
-  "mcpServers": {
-    "mcporchestrator": {
-      "command": "C:\\ABSOLUTE\\PATH\\TO\\MCPOrchestrator\\.venv\\Scripts\\python.exe",
-      "args": ["C:\\ABSOLUTE\\PATH\\TO\\MCPOrchestrator\\mcp-server\\server.py"],
-      "env": {
-        "MCPORCH_URL": "http://127.0.0.1:18421"
-      }
-    }
-  }
-}
-```
-
-**Where to place this config:**
-- **Claude Desktop**: `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows)
-- **Cursor / Windsurf / Cline / Claude Code**: Add the `mcporchestrator` block to your tool's `mcpServers` JSON configuration.
-
-Restart or reload your AI tool's MCP servers and confirm these 8 tools appear:
-- `mcporch_create_task` — Create a new task and queue its planning prompt
-- `mcporch_wait_for_task` — Wait until a task reaches `agent_pending` or a terminal status
-- `mcporch_task_status` — Check task status, plan, report, and verification verdict
-- `mcporch_list_tasks` — List recent tasks
-- `mcporch_cancel_task` — Cancel an active task (`manual_review`)
-- `mcporch_get_task` — Lease the next `agent_pending` task (optionally filtered by `project_path`)
-- `mcporch_heartbeat` — Extend the active execution lease
-- `mcporch_submit_result` — Submit execution summary and test evidence for verification
-
----
-
-## Step 4 — End-to-End Usage Walkthrough
-
-### 4.1 Create a task
-
-**Linux / macOS:**
-
-```bash
-curl -X POST http://127.0.0.1:18421/tasks \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "title": "Add authentication",
-    "project_path": "/home/USER/projects/example",
-    "objective": "Implement registration, login, logout and password reset.",
-    "acceptance_criteria": [
-      "Registration validates email and password",
-      "Login creates a secure session",
-      "Logout invalidates the session",
-      "Automated tests cover success and failure cases"
-    ]
-  }'
-```
-
-**Windows (PowerShell):**
-
-```powershell
-$body = @{
-  title = "Add authentication"
-  project_path = "C:\Users\USER\projects\example"
-  objective = "Implement registration, login, logout and password reset."
-  acceptance_criteria = @(
-    "Registration validates email and password",
-    "Login creates a secure session",
-    "Logout invalidates the session",
-    "Automated tests cover success and failure cases"
-  )
-} | ConvertTo-Json
-
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:18421/tasks" -ContentType "application/json" -Body $body
-```
-
-### 4.2 Let ChatGPT plan
-
-Keep your `chatgpt.com` tab visible with an empty composer. Within ~3 seconds, the extension injects the planning prompt, submits it, waits for ChatGPT to finish generating, and posts the plan back to MCPOrchestrator (`status` becomes `agent_pending`).
-
-### 4.3 Execute with your MCP AI agent
-
-Prompt your MCP-connected AI agent:
-
-> Check the MCPOrchestrator MCP tools. Call `mcporch_get_task` and follow the returned task, plan, and acceptance criteria. Inspect the project before editing, create a Git checkpoint before changes, implement the task, run real tests, and call `mcporch_submit_result` with the summary, test evidence, unresolved issues, and changed files. Use `mcporch_heartbeat` if execution takes longer than 10 minutes.
-
-### 4.4 Inspect task state and event history
-
-```bash
-# List recent tasks
-curl -s http://127.0.0.1:18421/tasks | python3 -m json.tool
-
-# Inspect a specific task (including plan, execution_report, and verification verdict)
-curl -s http://127.0.0.1:18421/tasks/<TASK_ID> | python3 -m json.tool
-
-# Inspect the full event audit trail
-curl -s http://127.0.0.1:18421/tasks/<TASK_ID>/events | python3 -m json.tool
+│   ├── app.py                  # FastAPI orchestrator, SQLite state, SSE, security middleware
+│   ├── cli.py                  # CLI: start, setup, status, watch, install-service
+│   └── mcporchestrator.html    # Full-width dark glass dashboard & How to Use guide
+├── mcp-server/
+│   └── server.py               # FastMCP stdio server exposing all 10 mcporch_* tools
+├── chromium-extension/         # Manifest V3 extension for Chrome, Brave, Edge
+├── firefox-extension/          # Manifest V3 extension for Firefox
+├── scripts/
+│   └── package_extensions.py   # Builds Chromium & Firefox .zip archives into dist/
+├── docs/
+│   └── dashboard-preview.png   # Live dashboard screenshot
+└── tests/                      # Python unittest + Node.js bridge test suites
 ```
 
 ---
@@ -375,77 +163,51 @@ curl -s http://127.0.0.1:18421/tasks/<TASK_ID>/events | python3 -m json.tool
 
 | Method & Path | Consumer | Purpose |
 | --- | --- | --- |
-| `GET /health` | Diagnostics | Health check (`{"ok": true, "service": "mcporchestrator", "version": "1.0.0"}`) |
-| `POST /tasks` | User / CLI | Create a new task (`409` if another task is still active) |
+| `GET /` | Browser | Serves the MCPOrchestrator web dashboard |
+| `GET /health` | Diagnostics | Health check (`ok`, `service`, `version`, `auth_required`) |
+| `POST /tasks` | User / MCP | Create a task (`planner_host`, `verifier_host`, `depends_on_task_id`) |
 | `GET /tasks` | User / UI | List recent tasks (`?limit=20`) |
-| `GET /tasks/{task_id}` | User / UI | Get task details (strips `agent_lease_token`) |
-| `GET /tasks/{task_id}/events` | User / UI | Get ordered event log for a task |
-| `GET /tasks/{task_id}/stream` | User / UI / CLI | Server-Sent Events (SSE) live stream of status and `bridge_progress` |
-| `POST /tasks/{task_id}/followup` | User / MCP Server | Queue a follow-up question in the task's active Web AI thread |
-| `POST /tasks/{task_id}/cancel` | User / CLI | Cancel an active task (`manual_review`) and free the queue |
-| `POST /tasks/{task_id}/reset-bridge-lease` | User / CLI | Return a `delivered` queue item back to `pending` |
-| `GET /bridge/next` | Extension | Reclaim expired leases and lease next `pending` prompt (`?worker_id=...&host=...`) |
-| `POST /bridge/progress` | Extension | Report live Web AI generation progress (`stage`, `chars`, `detail`) |
-| `POST /bridge/stalled` | Extension | Immediately requeue or escalate stalled Web AI responses |
+| `GET /tasks/{task_id}` | User / UI / MCP | Get full task snapshot, `bridge_progress`, and `followups` |
+| `GET /tasks/{task_id}/events` | User / UI | Get ordered event audit trail |
+| `GET /tasks/{task_id}/stream` | UI / CLI | Server-Sent Events (SSE) live stream |
+| `POST /tasks/{task_id}/followup` | User / MCP | Queue a follow-up prompt in the active Web AI thread |
+| `POST /tasks/{task_id}/cancel` | User / MCP | Cancel an active task (`manual_review`) |
+| `POST /tasks/{task_id}/reset-bridge-lease` | User / UI | Return a `delivered` bridge item back to `pending` |
+| `GET /bridge/next` | Extension | Lease next pending prompt (`?worker_id=...&host=...`) |
+| `POST /bridge/progress` | Extension | Report live Web AI generation stage & character count |
+| `POST /bridge/stalled` | Extension | Immediately requeue or escalate stalled browser responses |
 | `POST /bridge/release` | Extension | Release a pre-submission lease back to `pending` |
-| `POST /bridge/response` | Extension | Submit ChatGPT/Claude/Gemini response (idempotent on exact replay) |
-| `GET /agent/next` | MCP Server | Reclaim expired agent leases and lease next `agent_pending` task |
-| `POST /agent/heartbeat` | MCP Server | Extend active `executing` agent lease by 15 minutes |
-| `POST /agent/report` | MCP Server | Submit implementation report (`exit_code`, `diff_summary`) and queue `verify` prompt |
-
----
-
-## Continuous Communication & Advanced Features
-
-- **Read Open Chat Context (`mcporch_read_chat`)**: Instantly read the last `N` messages from your currently open ChatGPT/Claude/Gemini tab without sending a prompt.
-- **20s-Safe Wait Slices + Live Progress**: `mcporch_wait_for_task` waits in safe slices (default `20s`, max `45s`) and returns `still_working=True` with live `bridge_progress` (`stage`, `chars`) so IDE agents never give up on slow responses.
-- **Multi-Turn Follow-Up (`mcporch_ask_followup`)**: Coding agents (and the dashboard **Inspect** modal) can ask follow-up questions in the active Web AI thread, with full `followups` history returned by `GET /tasks/{task_id}`.
-- **Closed-Loop Verification**: Pass `wait_for_verdict=True`, `exit_code`, and `diff_summary` to `mcporch_submit_result` to receive ChatGPT's verification verdict directly.
-- **Cross-Model Routing**: Set `planner_host` and `verifier_host` (`any`, `chatgpt.com`, `claude.ai`, `gemini.google.com`) on `POST /tasks` or in the **New Task** UI to plan with one AI and verify with another.
-- **Task Dependency Chaining**: Pass `depends_on_task_id` on `POST /tasks` to hold a task in `waiting_dependency` until the parent task reaches `complete`.
-- **CLI Live Watch & Extension Packaging**:
-  - `.venv/bin/python -m backend.cli watch <TASK_ID>` streams live SSE updates in your terminal.
-  - `python3 scripts/package_extensions.py` builds `dist/mcporchestrator-chromium.zip` and `dist/mcporchestrator-firefox.zip`.
-  - Set `MCPORCH_WEBHOOK_URL` to receive JSON webhook notifications on `complete`, `manual_review`, or `failed`.
+| `POST /bridge/response` | Extension | Submit Web AI response (idempotent on exact replay) |
+| `POST /bridge/chat-read-request` | MCP Server | Request visible messages from an open Web AI tab |
+| `GET /agent/next` | MCP Server | Lease next `agent_pending` task (`?project_path=...`) |
+| `POST /agent/heartbeat` | MCP Server | Extend active `executing` agent lease |
+| `POST /agent/report` | MCP Server | Submit implementation report (`exit_code`, `diff_summary`) |
 
 ---
 
 ## Testing & Validation
 
-Run all backend and extension checks locally without modifying the live SQLite database:
-
 ```bash
-# 1. Run Python backend unit tests (uses isolated temporary SQLite databases)
+# 1. Run Python backend, CLI, and MCP tool tests
 .venv/bin/python -m unittest discover -s tests -v
 
-# 2. Check JavaScript syntax for both Chromium and Firefox extensions
-node --check chromium-extension/*.js firefox-extension/*.js
-
-# 3. Validate extension manifests
-python3 -m json.tool chromium-extension/manifest.json > /dev/null
-python3 -m json.tool firefox-extension/manifest.json > /dev/null
-
-# 4. Run extension unit tests (normalization, verification, state machine, cross-tab lock, retries)
+# 2. Run browser extension bridge & adapter tests
 node --test tests/bridge.test.js
+
+# 3. Package Chromium & Firefox extension zips into dist/
+.venv/bin/python scripts/package_extensions.py
 ```
 
 ---
 
 ## Troubleshooting
 
-- **`409 Conflict: Task ... is still active`**: The MVP intentionally allows one active task at a time so ChatGPT conversations don't cross-wire. Wait for the current task to reach `complete`, `failed`, or `manual_review`.
-- **`[MCPOrchestrator] Skipping queue poll because ChatGPT composer contains an existing draft`**: Clear any leftover draft or attachment in your visible `chatgpt.com` tab. MCPOrchestrator will never overwrite user-authored drafts.
-- **`Extension context invalidated` in browser console**: Normal after clicking **Reload** in your browser extensions page — the old content script stops automatically; just refresh the `chatgpt.com` tab.
-- **MCP tools not appearing**: Verify `mcp-server/requirements.txt` is installed in the exact Python interpreter referenced by `command` in `mcp_config.json`, then restart your MCP client.
+- **Extension does not pick up prompts:** Make sure your ChatGPT/Claude/Gemini tab is open, logged in, and its message input box is empty (MCPOrchestrator never overwrites unsent user drafts).
+- **Task stuck in `planning` or `verifying`:** Open **Tasks** → click **Reset** on the task row (or **Inspect** to view live SSE `bridge_progress` and events).
+- **Running with token auth:** Set `MCPORCH_API_TOKEN=<secret>` before starting the server, then paste the same token into the dashboard **Settings** tab and the extension popup.
 
 ---
 
-## Safety & Limitations
-
-- Local development orchestrator: keep bound to `127.0.0.1` and never expose publicly without authentication.
-- ChatGPT web DOM selectors may require updates if OpenAI changes `chatgpt.com` frontend markup.
-- Always work on a disposable Git branch or checkpoint when letting an agent modify code.
-
 ## License
 
-Released under the [MIT License](LICENSE).
+MIT — see [LICENSE](LICENSE).
