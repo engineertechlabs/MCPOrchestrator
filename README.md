@@ -6,16 +6,9 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-3776ab.svg)](https://www.python.org/)
 [![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-blueviolet.svg)](https://modelcontextprotocol.io/)
 
-**MCPOrchestrator** (`mcporch`) is a local-first AI orchestration bridge that connects your **Web AI browser sessions** (**ChatGPT**, **Claude**, and **Gemini**) with **any MCP-compatible coding agent** (**Antigravity**, **Cursor**, **Claude Code**, **Windsurf**, **Cline**, etc.) through a lightweight FastAPI + SQLite server and web dashboard.
+**MCPOrchestrator** (`mcporch`) is a local-first AI orchestration bridge that connects your **Web AI browser sessions** (**ChatGPT**, **Claude**, and **Gemini**) with **any MCP-compatible coding agent** (**Antigravity**, **Cursor**, **Claude Code**, **Windsurf**, **Cline**, and more).
 
-Instead of manually copy-pasting prompts between your browser AI and your IDE, MCPOrchestrator lets your Web AI act as an **independent planner & verifier** while your coding agent **implements, tests, asks follow-up questions, and fixes defects** in a continuous loop.
-
-> [!IMPORTANT]
-> ### Important Boundaries & Security Model
-> - **No API keys required or scraped:** The browser extension works directly inside your own logged-in **ChatGPT** (`chatgpt.com`), **Claude** (`claude.ai`), or **Gemini** (`gemini.google.com`) browser tab.
-> - **Local-first by design:** The orchestrator runs strictly on `127.0.0.1:18421` with Host-header DNS-rebinding protection, Content Security Policy headers, restricted system-path checks, and optional bearer authentication (`MCPORCH_API_TOKEN`).
-> - **Strict separation of duties:** The backend server **never** executes shell commands or edits files. Only your local MCP coding agent touches your repository.
-> - **Per-project queue isolation:** Only one active task runs per `project_path` at a time, preventing concurrent agents from overwriting each other's changes.
+Instead of copy-pasting prompts back and forth between your browser and your IDE, MCPOrchestrator lets your Web AI act as an **independent planner and verifier** while your coding agent **writes code, runs tests, asks follow-up questions, and fixes defects** in a continuous loop.
 
 ---
 
@@ -25,30 +18,57 @@ Instead of manually copy-pasting prompts between your browser AI and your IDE, M
 
 ---
 
-## Quick Start (`pip install mcporch`)
+## How to Use
+
+### Step 1 — Install the Package
+
+Install `mcporch` using `pip` (this installs the local FastAPI server, web dashboard, and MCP server):
 
 ```bash
-# 1. Install the Python package (includes backend, dashboard, and MCP server)
 pip install mcporch
+```
 
-# 2. Extract the Chromium & Firefox extensions and print your MCP config
+<br>
+
+### Step 2 — Run Setup & Load the Browser Extension
+
+Run the setup command to extract the ready-to-load **Chromium** and **Firefox** extensions into `~/.mcporchestrator/extensions/`:
+
+```bash
 mcporchestrator setup
+```
 
-# 3. Start the local server (or run: mcporchestrator install-service)
+Then load the extension into your browser:
+
+- **Chrome / Brave / Edge:**
+  1. Open `chrome://extensions` (or `brave://extensions`).
+  2. Turn on **Developer mode** in the top-right corner.
+  3. Click **Load unpacked** and select `~/.mcporchestrator/extensions/chromium`.
+
+- **Firefox:**
+  1. Open `about:debugging#/runtime/this-firefox`.
+  2. Click **Load Temporary Add-on...**.
+  3. Select `~/.mcporchestrator/extensions/firefox/manifest.json`.
+
+<br>
+
+### Step 3 — Start the Local Server
+
+Start MCPOrchestrator on `http://127.0.0.1:18421/`:
+
+```bash
 mcporchestrator start
 ```
 
-Open the dashboard at **`http://127.0.0.1:18421/`**.
+Or install it as a background service that starts automatically on login:
 
-### Load the Browser Extension
-`mcporchestrator setup` extracts ready-to-load extension folders to `~/.mcporchestrator/extensions/`:
+```bash
+mcporchestrator install-service
+```
 
-- **Chrome / Brave / Edge:** Open `chrome://extensions` (or `brave://extensions`), enable **Developer mode**, click **Load unpacked**, and select `~/.mcporchestrator/extensions/chromium`.
-- **Firefox:** Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on...**, and select `~/.mcporchestrator/extensions/firefox/manifest.json`.
+<br>
 
-Then open and stay logged in to **https://chatgpt.com**, **https://claude.ai**, or **https://gemini.google.com**.
-
-### Connect Your MCP Coding Agent
+### Step 4 — Connect Your MCP Coding Agent
 
 Add `mcporchestrator-mcp` to your IDE's MCP client configuration (Antigravity, Cursor, Claude Code, Windsurf, etc.):
 
@@ -61,6 +81,15 @@ Add `mcporchestrator-mcp` to your IDE's MCP client configuration (Antigravity, C
   }
 }
 ```
+
+<br>
+
+### Step 5 — Open Your Web AI Tab & Start Orchestrating
+
+1. Open **https://chatgpt.com**, **https://claude.ai**, or **https://gemini.google.com** and log in.
+2. Keep that tab open with an empty message box.
+3. Ask your coding agent to read your open chat (`mcporch_read_chat`), create a task (`mcporch_create_task`), or pick up a task from the dashboard (`http://127.0.0.1:18421/`).
+4. Your Web AI plans the work, your coding agent implements & tests it, and your Web AI verifies every acceptance criterion before marking the task **Completed**.
 
 ---
 
@@ -115,8 +144,8 @@ flowchart TD
 
 ## Key Features
 
-- **Read Open Chat Context (`mcporch_read_chat`):** Already discussed an architecture with ChatGPT, Claude, or Gemini in your browser? Your coding agent can pull the last `N` messages from that open tab in under a second before writing a single line of code.
-- **No More 20–30s Timeout Drops:** `content.js` streams live progress pings (`POST /bridge/progress` with character counts and elapsed seconds), while `mcporch_wait_for_task` returns in safe `20s` slices with `still_working=True` so IDE agents never give up early on slow connections.
+- **Read Open Chat Context (`mcporch_read_chat`):** Pull the last `N` messages directly from your open ChatGPT, Claude, or Gemini tab before writing a single line of code.
+- **No More 20–30s Timeout Drops:** `content.js` streams live progress pings (`POST /bridge/progress` with character counts and elapsed seconds), while `mcporch_wait_for_task` returns in safe `20s` slices with `still_working=True` so IDE agents never give up early.
 - **Cross-Model Routing:** Choose `Any Open Tab`, `chatgpt.com`, `claude.ai`, or `gemini.google.com` separately for `planner_host` and `verifier_host` (e.g., plan with Claude, verify independently with ChatGPT).
 - **Task Dependency Chaining:** Pass `depends_on_task_id` on `POST /tasks` to hold follow-up tasks in `waiting_dependency` until the parent task reaches `complete`.
 - **Automatic Stall Recovery:** If a browser AI tab hits a network error banner or stalls after submission, `POST /bridge/stalled` immediately requeues or escalates to `manual_review` instead of waiting 15 minutes for lease expiry.
@@ -202,9 +231,21 @@ node --test tests/bridge.test.js
 
 ## Troubleshooting
 
-- **Extension does not pick up prompts:** Make sure your ChatGPT/Claude/Gemini tab is open, logged in, and its message input box is empty (MCPOrchestrator never overwrites unsent user drafts).
+- **Extension does not pick up prompts:** Make sure your ChatGPT, Claude, or Gemini tab is open, logged in, and its message input box is empty (MCPOrchestrator never overwrites unsent user drafts).
 - **Task stuck in `planning` or `verifying`:** Open **Tasks** → click **Reset** on the task row (or **Inspect** to view live SSE `bridge_progress` and events).
 - **Running with token auth:** Set `MCPORCH_API_TOKEN=<secret>` before starting the server, then paste the same token into the dashboard **Settings** tab and the extension popup.
+
+---
+
+## Important Boundaries & Security Model
+
+> [!IMPORTANT]
+> MCPOrchestrator is built for **safe, local-first orchestration** with clear boundaries between your browser, server, and coding workspace.
+
+- **No API keys scraped or stored:** The browser extension operates inside your own logged-in **ChatGPT** (`chatgpt.com`), **Claude** (`claude.ai`), or **Gemini** (`gemini.google.com`) tab.
+- **Local-first by design:** The orchestrator binds to `127.0.0.1:18421` with Host-header DNS-rebinding protection, Content Security Policy headers, restricted system-path checks, and optional bearer authentication (`MCPORCH_API_TOKEN`).
+- **Strict separation of duties:** The backend server **never** executes shell commands or modifies files directly — only your local MCP coding agent touches your repository.
+- **Per-project queue isolation:** Only one active task runs per `project_path` at a time, preventing concurrent agents from overwriting each other's changes.
 
 ---
 
