@@ -13,11 +13,27 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
+
+from backend.browser_manager import BrowserManager
+from backend.browser_routes import create_browser_router
+from backend.hardening import get_schema_version, init_hardening_schema
+from backend.orchestrator import init_orchestrator_schema
+from backend.orchestrator_routes import create_orchestrator_router
+from backend.planning_routes import create_planning_router
+from backend.planning_store import init_planning_schema
+from backend.project_routes import create_project_router
+from backend.project_store import ConflictError, init_lifecycle_schema, record_project_event
+from backend.prompt_routes import create_prompt_router
+from backend.prompt_store import init_prompt_schema, process_orchestration_bridge_response
+from backend.review_engine import init_review_schema, process_review_bridge_response
+from backend.review_routes import create_review_router
+from backend.scheduler import init_scheduler_schema
+from backend.scheduler_routes import create_scheduler_router
 
 DB_PATH = Path(
     os.environ.get("MCPORCH_DB")
@@ -30,7 +46,19 @@ API_TOKEN = (os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("MCPORCH_API_
 BRIDGE_LEASE_SECONDS = 900
 AGENT_LEASE_SECONDS = 900
 
-app = FastAPI(title="MCPOrchestrator", version="1.1.2")
+browser_manager = BrowserManager()
+
+
+@asynccontextmanager
+async def _app_lifespan(_app: FastAPI):
+    try:
+        yield
+    finally:
+        await browser_manager.cleanup()
+
+
+app = FastAPI(title="MCPOrchestrator", version="1.2.0")
+app.router.lifespan_context = _app_lifespan
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -39,7 +67,7 @@ app.add_middleware(
         "https://gemini.google.com",
     ],
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type", "X-MCPOrch-Worker", "X-MCPOrch-Token", "Authorization"],
 )
 
@@ -209,9 +237,23 @@ def init_db() -> None:
                     con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
         con.execute("CREATE INDEX IF NOT EXISTS idx_bridge_pending ON bridge_queue(status,id)")
         con.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status_created ON tasks(status,created_at)")
+        init_lifecycle_schema(con)
+        init_planning_schema(con)
+        init_prompt_schema(con)
+        init_review_schema(con)
+        init_orchestrator_schema(con)
+        init_hardening_schema(con)
+        init_scheduler_schema(con)
 
 
 init_db()
+app.include_router(create_orchestrator_router(db, require_api_token))
+app.include_router(create_project_router(db, require_api_token))
+app.include_router(create_planning_router(db, require_api_token))
+app.include_router(create_prompt_router(db, require_api_token))
+app.include_router(create_review_router(db, require_api_token))
+app.include_router(create_scheduler_router(db, require_api_token))
+app.include_router(create_browser_router(require_api_token, db_fn=db, manager=browser_manager))
 
 
 ALLOWED_AI_HOSTS = {"any", "chatgpt.com", "claude.ai", "gemini.google.com"}
@@ -279,6 +321,8 @@ class BridgeResponse(BaseModel):
     kind: str
     lease_token: str = Field(min_length=16, max_length=128)
     response: str = Field(min_length=1, max_length=50000)
+    conversation_id: str | None = Field(default=None, max_length=200)
+    conversation_url: str | None = Field(default=None, max_length=1000)
 
     @field_validator("response")
     @classmethod
@@ -433,10 +477,18 @@ def dashboard():
 @app.get("/health")
 def health():
     token = (API_TOKEN or os.environ.get("MCPORCH_API_TOKEN") or os.environ.get("MCPORCH_API_TOKEN") or "").strip()
+    schema_ver = 0
+    db_ok = True
+    try:
+        with db() as con:
+            schema_ver = get_schema_version(con)
+    except Exception:
+        db_ok = False
     return {
-        "ok": True,
+        "ok": db_ok,
         "service": "mcporchestrator",
-        "version": "1.1.2",
+        "version": "1.2.0",
+        "schema_version": schema_ver,
         "auth_required": bool(token),
     }
 
@@ -691,33 +743,47 @@ def bridge_next(
     timestamp = now()
     clean_host = host.strip().lower() if host else None
     with db(write=True) as con:
+        # Mark expired Phase 3 orchestration requests so they are never leased or accepted stale.
+        con.execute(
+            "UPDATE bridge_queue SET status='expired', lease_token=NULL, lease_expires_at=NULL, worker_id=NULL "
+            "WHERE status IN ('pending', 'delivered') AND expires_at IS NOT NULL AND expires_at < ?",
+            (timestamp,),
+        )
         # Expired deliveries are made available again after a worker/browser crash.
         con.execute(
             "UPDATE bridge_queue SET status='pending',lease_token=NULL,lease_expires_at=NULL,worker_id=NULL "
             "WHERE status='delivered' AND (lease_expires_at IS NULL OR lease_expires_at < ?)",
             (timestamp,),
         )
+        orch_kinds = "('plan_generation','implementation_prompt','correction_prompt','review_request')"
         if clean_host:
             row = con.execute(
-                "SELECT b.*, t.project_path FROM bridge_queue b "
-                "JOIN tasks t ON t.id = b.task_id "
+                "SELECT b.*, t.project_path, p.project_path AS orch_project_path "
+                "FROM bridge_queue b "
+                "LEFT JOIN tasks t ON t.id = b.task_id "
+                "LEFT JOIN projects p ON p.id = b.project_id "
                 "WHERE b.status='pending' AND ("
                 "  (b.kind='plan' AND t.status='planning' AND (t.planner_host='any' OR t.planner_host=?)) "
                 "  OR (b.kind='verify' AND t.status='verifying' AND (t.verifier_host='any' OR t.verifier_host=?)) "
-                "  OR (b.kind='followup' AND t.status NOT IN ('complete','failed'))"
+                "  OR (b.kind='followup' AND t.status NOT IN ('complete','failed')) "
+                f"  OR (b.kind IN {orch_kinds} AND (b.expires_at IS NULL OR b.expires_at >= ?))"
                 ") "
                 "ORDER BY b.id LIMIT 1",
-                (clean_host, clean_host),
+                (clean_host, clean_host, timestamp),
             ).fetchone()
         else:
             row = con.execute(
-                "SELECT b.*, t.project_path FROM bridge_queue b "
-                "JOIN tasks t ON t.id = b.task_id "
+                "SELECT b.*, t.project_path, p.project_path AS orch_project_path "
+                "FROM bridge_queue b "
+                "LEFT JOIN tasks t ON t.id = b.task_id "
+                "LEFT JOIN projects p ON p.id = b.project_id "
                 "WHERE b.status='pending' AND ("
                 "  (b.kind IN ('plan','verify') AND t.status IN ('planning','verifying')) "
-                "  OR (b.kind='followup' AND t.status NOT IN ('complete','failed'))"
+                "  OR (b.kind='followup' AND t.status NOT IN ('complete','failed')) "
+                f"  OR (b.kind IN {orch_kinds} AND (b.expires_at IS NULL OR b.expires_at >= ?))"
                 ") "
-                "ORDER BY b.id LIMIT 1"
+                "ORDER BY b.id LIMIT 1",
+                (timestamp,),
             ).fetchone()
         if not row:
             return {"message": None}
@@ -727,13 +793,36 @@ def bridge_next(
             "worker_id=?,attempts=attempts+1 WHERE id=? AND status='pending'",
             (timestamp, token, timestamp + BRIDGE_LEASE_SECONDS, worker_id, row["id"]),
         )
-        event(con, row["task_id"], "bridge_message_leased",
-              {"message_id": row["id"], "kind": row["kind"], "worker_id": worker_id})
+        if row["task_id"]:
+            event(con, row["task_id"], "bridge_message_leased",
+                  {"message_id": row["id"], "kind": row["kind"], "worker_id": worker_id})
+        elif row["project_id"]:
+            record_project_event(
+                con,
+                row["project_id"],
+                "bridge_message_leased",
+                {"message_id": row["id"], "request_id": row["request_id"], "kind": row["kind"], "worker_id": worker_id},
+                phase_id=row["phase_id"],
+                module_id=row["module_id"],
+                actor=worker_id,
+                timestamp=timestamp,
+            )
+    effective_task_id = row["task_id"] or row["request_id"] or row["project_id"] or str(row["id"])
+    effective_project_path = row["project_path"] or (row["orch_project_path"] if "orch_project_path" in row.keys() else None)
     return {"message": {
-        "message_id": row["id"], "task_id": row["task_id"], "kind": row["kind"],
-        "project_path": row["project_path"],
-        "prompt": row["prompt"], "lease_token": token,
+        "message_id": row["id"],
+        "task_id": effective_task_id,
+        "kind": row["kind"],
+        "project_path": effective_project_path,
+        "prompt": row["prompt"],
+        "lease_token": token,
         "lease_expires_at": timestamp + BRIDGE_LEASE_SECONDS,
+        "request_id": row["request_id"],
+        "project_id": row["project_id"],
+        "module_id": row["module_id"],
+        "conversation_id": row["conversation_id"],
+        "correlation_id": row["correlation_id"],
+        "context_fingerprint": row["context_fingerprint"],
     }}
 
 
@@ -742,8 +831,8 @@ def bridge_progress(body: BridgeProgress):
     timestamp = now()
     with db(write=True) as con:
         row = con.execute(
-            "SELECT * FROM bridge_queue WHERE id=? AND task_id=? AND status='delivered'",
-            (body.message_id, body.task_id),
+            "SELECT * FROM bridge_queue WHERE id=? AND (task_id=? OR request_id=? OR project_id=?) AND status='delivered'",
+            (body.message_id, body.task_id, body.task_id, body.task_id),
         ).fetchone()
         if not row or not secrets.compare_digest(row["lease_token"] or "", body.lease_token):
             raise HTTPException(409, "Lease is invalid, expired, or already completed.")
@@ -833,8 +922,8 @@ def bridge_stalled(body: BridgeStalled):
     timestamp = now()
     with db(write=True) as con:
         row = con.execute(
-            "SELECT * FROM bridge_queue WHERE id=? AND task_id=? AND status='delivered'",
-            (body.message_id, body.task_id),
+            "SELECT * FROM bridge_queue WHERE id=? AND (task_id=? OR request_id=? OR project_id=?) AND status='delivered'",
+            (body.message_id, body.task_id, body.task_id, body.task_id),
         ).fetchone()
         if not row or not secrets.compare_digest(row["lease_token"] or "", body.lease_token):
             raise HTTPException(409, "Lease is invalid, expired, or already completed.")
@@ -877,8 +966,18 @@ def bridge_release(body: BridgeRelease):
             "UPDATE bridge_queue SET status='pending',lease_token=NULL,lease_expires_at=NULL,worker_id=NULL "
             "WHERE id=?", (body.message_id,)
         )
-        event(con, row["task_id"], "bridge_message_released",
-              {"message_id": body.message_id, "reason": body.reason[:1000]})
+        if row["task_id"]:
+            event(con, row["task_id"], "bridge_message_released",
+                  {"message_id": body.message_id, "reason": body.reason[:1000]})
+        elif row["project_id"]:
+            record_project_event(
+                con,
+                row["project_id"],
+                "bridge_message_released",
+                {"message_id": body.message_id, "request_id": row["request_id"], "reason": body.reason[:1000]},
+                phase_id=row["phase_id"],
+                module_id=row["module_id"],
+            )
     return {"ok": True, "status": "pending"}
 
 
@@ -887,8 +986,8 @@ def bridge_response(body: BridgeResponse):
     timestamp = now()
     with db(write=True) as con:
         row = con.execute(
-            "SELECT * FROM bridge_queue WHERE id=? AND task_id=?",
-            (body.message_id, body.task_id),
+            "SELECT * FROM bridge_queue WHERE id=? AND (task_id=? OR request_id=? OR project_id=?)",
+            (body.message_id, body.task_id, body.task_id, body.task_id),
         ).fetchone()
         if not row:
             raise HTTPException(404, "Queued message not found")
@@ -897,8 +996,38 @@ def bridge_response(body: BridgeResponse):
             if row["response"] == body.response:
                 return {"ok": True, "duplicate": True}
             raise HTTPException(409, "Message already answered with a different response.")
+        if row["status"] == "expired":
+            raise HTTPException(409, "Bridge request has expired.")
         if row["status"] != "delivered" or not secrets.compare_digest(row["lease_token"] or "", body.lease_token):
             raise HTTPException(409, "Message lease is invalid or expired.")
+        if row["kind"] == "review_request":
+            try:
+                rev_res = process_review_bridge_response(
+                    con,
+                    row,
+                    raw_response=body.response,
+                    conversation_id=body.conversation_id,
+                    conversation_url=body.conversation_url,
+                )
+            except ConflictError as exc:
+                raise HTTPException(409, str(exc))
+            if not rev_res.get("ok"):
+                return JSONResponse(status_code=422, content=rev_res)
+            return rev_res
+        if row["kind"] in ("plan_generation", "implementation_prompt", "correction_prompt"):
+            try:
+                orch_res = process_orchestration_bridge_response(
+                    con,
+                    row,
+                    raw_response=body.response,
+                    conversation_id=body.conversation_id,
+                    conversation_url=body.conversation_url,
+                )
+            except ConflictError as exc:
+                raise HTTPException(409, str(exc))
+            if not orch_res.get("ok"):
+                return JSONResponse(status_code=422, content=orch_res)
+            return orch_res
         con.execute(
             "UPDATE bridge_queue SET status='answered',response=?,lease_expires_at=NULL WHERE id=?",
             (body.response, body.message_id),

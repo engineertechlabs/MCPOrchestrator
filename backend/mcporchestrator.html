@@ -1043,6 +1043,18 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
           Tasks
         </button>
+        <button class="nav-btn" data-page="reviews">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          Reviews &amp; Corrections
+        </button>
+        <button class="nav-btn" data-page="autonomous">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Autonomous Execution
+        </button>
+        <button class="nav-btn" data-page="scheduler">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Global Scheduler
+        </button>
         <button class="nav-btn" data-page="new-task">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
           New Task
@@ -1823,6 +1835,153 @@
             </div>
           </div>
         </section>
+
+        <!-- PAGE: REVIEWS & CORRECTIONS (Phase 4) -->
+        <section class="page-view" data-page="reviews">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Independent Review &amp; Correction Monitor</h2>
+                <p class="card-sub">Live persisted state from /projects, /modules/{id}/review-status, and /modules/{id}/acceptance-criteria.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <select id="revProjectSelect" class="select" style="min-width:220px;"></select>
+                <button type="button" id="revRefreshBtn" class="btn-ghost">Refresh</button>
+              </div>
+            </div>
+            <div id="revSummaryMeta" style="font-size:12px;color:var(--muted);margin-bottom:12px;"></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Module</th>
+                    <th>State / Approval</th>
+                    <th>Attempt &amp; Retry Budget</th>
+                    <th>Submission</th>
+                    <th>Review &amp; Findings</th>
+                    <th>Criteria (Pass / Fail / Unverified)</th>
+                    <th>Correction / Blocked</th>
+                  </tr>
+                </thead>
+                <tbody id="revModulesBody">
+                  <tr><td colspan="7" style="color:var(--muted);">Select a project to inspect module review status.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE: AUTONOMOUS EXECUTION (Phase 5) -->
+        <section class="page-view" data-page="autonomous">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Autonomous Project Execution Controller</h2>
+                <p class="card-sub">Backend-persisted execution state, module counts, activity, and lifecycle controls.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select id="autoProjectSelect" class="select" style="min-width:220px;"></select>
+                <button type="button" id="autoStartBtn" class="btn-primary">Start</button>
+                <button type="button" id="autoPauseBtn" class="btn-ghost">Pause</button>
+                <button type="button" id="autoResumeBtn" class="btn-ghost">Resume</button>
+                <button type="button" id="autoRecoverBtn" class="btn-ghost">Recover</button>
+                <button type="button" id="autoStopBtn" class="btn-ghost">Stop</button>
+                <button type="button" id="autoRefreshBtn" class="btn-ghost">Refresh</button>
+              </div>
+            </div>
+            <div id="autoActionMsg" class="form-msg" style="margin-bottom:10px;"></div>
+            <div id="autoOverviewGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px;"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <button type="button" id="autoViewBlockedBtn" class="btn-ghost">View Blocked</button>
+              <button type="button" id="autoViewEventsBtn" class="btn-ghost">View Events</button>
+              <button type="button" id="autoViewInvariantsBtn" class="btn-ghost">Check Invariants</button>
+              <button type="button" id="autoViewDiagBtn" class="btn-ghost">Diagnostics</button>
+              <button type="button" id="autoViewReportBtn" class="btn-ghost">View Completion Report</button>
+            </div>
+            <pre id="autoDetailPre" style="max-height:320px;overflow:auto;">Select a project to inspect autonomous execution.</pre>
+          </div>
+        </section>
+
+        <!-- PAGE: GLOBAL SCHEDULER (Phase 7) -->
+        <section class="page-view" data-page="scheduler">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Global Multi-Project Scheduler</h2>
+                <p class="card-sub">Fair scheduling, resource-aware throttling, and conversation-exclusive bridge coordination.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button type="button" id="schedStartBtn" class="btn-primary">Start</button>
+                <button type="button" id="schedPauseBtn" class="btn-ghost">Pause</button>
+                <button type="button" id="schedResumeBtn" class="btn-ghost">Resume</button>
+                <button type="button" id="schedCycleBtn" class="btn-ghost">Run Cycle</button>
+                <button type="button" id="schedStopBtn" class="btn-ghost">Stop</button>
+                <button type="button" id="schedRefreshBtn" class="btn-ghost">Refresh</button>
+              </div>
+            </div>
+            <div id="schedMsg" class="form-msg" style="margin-bottom:10px;"></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+              <label style="font-size:12px;">Policy:
+                <select id="schedPolicySelect" class="select">
+                  <option value="round_robin">round_robin</option>
+                  <option value="fifo">fifo</option>
+                  <option value="priority">priority</option>
+                </select>
+              </label>
+              <label style="font-size:12px;">Max Projects:
+                <input id="schedMaxProjInput" class="input" type="number" min="1" max="50" style="width:72px;" />
+              </label>
+              <label style="font-size:12px;">Max Bridge:
+                <input id="schedMaxBridgeInput" class="input" type="number" min="1" max="10" style="width:72px;" />
+              </label>
+              <button type="button" id="schedSaveCfgBtn" class="btn-ghost">Save Config</button>
+            </div>
+            <div id="schedOverviewGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px;"></div>
+            <div class="table-wrap" style="margin-bottom:14px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Project</th>
+                    <th>Exec Status</th>
+                    <th>Priority</th>
+                    <th>Conversation</th>
+                    <th>Approved Plan</th>
+                    <th>Set Priority</th>
+                  </tr>
+                </thead>
+                <tbody id="schedProjectsBody">
+                  <tr><td colspan="6" style="color:var(--muted);">Loading projects...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <pre id="schedDecisionsPre" style="max-height:260px;overflow:auto;">Recent scheduling decisions will appear here.</pre>
+            <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <h4 style="margin:0;">Browser Integration (Cross-Browser)</h4>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <select id="browserSelectDropdown" class="input" style="width:auto;padding:4px 8px;">
+                    <option value="brave">Brave (CDP)</option>
+                    <option value="chrome">Chrome (CDP)</option>
+                    <option value="edge">Edge (CDP)</option>
+                    <option value="firefox">Firefox (WebDriver)</option>
+                    <option value="opera">Opera (CDP)</option>
+                    <option value="chromium">Chromium (CDP)</option>
+                  </select>
+                  <button type="button" id="browserDiscoverBtn" class="btn-ghost">Discover</button>
+                  <button type="button" id="browserLaunchBtn" class="btn-primary">Launch Browser</button>
+                  <button type="button" id="browserOpenLoginBtn" class="btn-ghost">Open Login</button>
+                  <button type="button" id="browserCheckAuthBtn" class="btn-ghost">Check Authentication</button>
+                  <button type="button" id="browserReconnectBtn" class="btn-ghost">Reconnect</button>
+                  <button type="button" id="browserRunE2EBtn" class="btn-ghost">Run E2E Test</button>
+                  <button type="button" id="browserDisconnectBtn" class="btn-ghost">Disconnect</button>
+                  <button type="button" id="browserDiagRefreshBtn" class="btn-ghost">Refresh Diagnostics</button>
+                </div>
+              </div>
+              <div id="browserDiagSummary" style="font-size:13px;color:var(--muted);margin-bottom:8px;">Loading browser diagnostics...</div>
+              <pre id="browserDiagPre" style="max-height:220px;overflow:auto;">Browser diagnostics will appear here.</pre>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -1865,7 +2024,7 @@
   <script>
     const TOKEN_KEY = "mcporch_api_token";
     const POLL_KEY = "mcporch_poll_ms";
-    const VALID_PAGES = ["dashboard", "tasks", "new-task", "how-to-use", "api-mcp", "settings"];
+    const VALID_PAGES = ["dashboard", "tasks", "reviews", "autonomous", "scheduler", "new-task", "how-to-use", "api-mcp", "settings"];
 
     let allTasks = [];
     let currentFilter = "all";
@@ -1920,6 +2079,15 @@
       }
       if (target === "settings") {
         $("settingsTokenInput").value = getToken();
+      }
+      if (target === "reviews") {
+        loadReviewsPage();
+      }
+      if (target === "autonomous") {
+        loadAutonomousPage();
+      }
+      if (target === "scheduler") {
+        loadSchedulerPage();
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -2491,6 +2659,329 @@ Bridge & Agent Endpoints:
         $("inspectFollowupBtn").disabled = false;
       }
     });
+    async function loadReviewsPage() {
+      const sel = $("revProjectSelect");
+      const tbody = $("revModulesBody");
+      const meta = $("revSummaryMeta");
+      try {
+        const projects = await apiFetch("/projects?limit=50");
+        const prev = sel.value;
+        sel.innerHTML = projects.length
+          ? projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.status)})</option>`).join("")
+          : `<option value="">No projects found</option>`;
+        if (prev && projects.some(p => p.id === prev)) sel.value = prev;
+        const pid = sel.value;
+        if (!pid) {
+          tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">No projects available yet.</td></tr>`;
+          meta.textContent = "";
+          return;
+        }
+        const [mods, blocked] = await Promise.all([
+          apiFetch(`/projects/${encodeURIComponent(pid)}/modules`),
+          apiFetch(`/projects/${encodeURIComponent(pid)}/blocked-modules`),
+        ]);
+        meta.textContent = `Modules: ${mods.length} | Blocked: ${(blocked.blocked_modules || []).length}`;
+        if (!mods.length) {
+          tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">No modules in this project.</td></tr>`;
+          return;
+        }
+        const details = await Promise.all(mods.map(async m => {
+          const [rs, ac] = await Promise.all([
+            apiFetch(`/modules/${encodeURIComponent(m.id)}/review-status`),
+            apiFetch(`/modules/${encodeURIComponent(m.id)}/acceptance-criteria`),
+          ]);
+          return { m, rs, ac };
+        }));
+        tbody.innerHTML = details.map(({ m, rs, ac }) => {
+          const approvalLabel = m.status === "approved" || m.status === "completed" ? "Approved" : "Not Approved";
+          const sub = rs.latest_submission;
+          const rev = rs.latest_review;
+          const corr = rs.latest_correction_prompt;
+          const findings = rev ? (rev.findings || []).join("; ") : "—";
+          const critSummary = `P:${(ac.passed || []).length} / F:${(ac.failed || []).length} / U:${(ac.unverified || []).length}`;
+          const corrOrBlocked = rs.blocked_reason
+            ? `Blocked: ${esc(rs.blocked_reason)}`
+            : corr ? `Correction: ${esc(corr.status)}` : "—";
+          return `<tr>
+            <td><strong>${esc(m.name)}</strong></td>
+            <td><code>${esc(m.status)}</code><br><span style="font-size:11px;color:var(--muted);">${approvalLabel}</span></td>
+            <td>Attempt #${rs.execution_attempt_count} | Reviews: ${rs.review_attempt_count}/${rs.max_correction_retries} (rem: ${rs.remaining_retry_budget})</td>
+            <td>${sub ? `<code>${esc(sub.id.slice(0, 8))}</code> (exit: ${sub.exit_code ?? "n/a"})` : "No submission"}</td>
+            <td>${rev ? `<strong>${esc(rev.decision)}</strong>: ${esc(findings)}` : "Pending"}</td>
+            <td>${critSummary}</td>
+            <td>${corrOrBlocked}</td>
+          </tr>`;
+        }).join("");
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:#f87171;">${esc(err.message)}</td></tr>`;
+      }
+    }
+    $("revProjectSelect").addEventListener("change", loadReviewsPage);
+    $("revRefreshBtn").addEventListener("click", loadReviewsPage);
+
+    async function loadAutonomousPage() {
+      const sel = $("autoProjectSelect");
+      const grid = $("autoOverviewGrid");
+      const pre = $("autoDetailPre");
+      try {
+        const projects = await apiFetch("/projects?limit=50");
+        const prev = sel.value;
+        sel.innerHTML = projects.length
+          ? projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.status)})</option>`).join("")
+          : `<option value="">No projects found</option>`;
+        if (prev && projects.some(p => p.id === prev)) sel.value = prev;
+        const pid = sel.value;
+        if (!pid) {
+          grid.innerHTML = "";
+          pre.textContent = "No projects available yet.";
+          return;
+        }
+        const st = await apiFetch(`/projects/${encodeURIComponent(pid)}/execution`);
+        const ex = st.execution || {};
+        const mc = st.module_counts || {};
+        const exStatus = ex.status || "idle";
+        const isTerminal = exStatus === "completed" || exStatus === "cancelled";
+        const isPaused = exStatus === "paused";
+        const isActive = ["running","waiting_for_prompt","waiting_for_agent","waiting_for_submission","waiting_for_review","waiting_for_correction"].includes(exStatus);
+        $("autoStartBtn").disabled = isActive || isPaused || isTerminal || !st.project?.execution_authorized;
+        $("autoPauseBtn").disabled = !isActive;
+        $("autoResumeBtn").disabled = !isPaused;
+        $("autoRecoverBtn").disabled = isTerminal;
+        $("autoStopBtn").disabled = isTerminal || exStatus === "idle";
+        grid.innerHTML = `
+          <div class="card" style="padding:12px;">
+            <div style="font-size:11px;color:var(--muted);">Project &amp; Execution</div>
+            <div><strong>${esc(st.project?.name || "")}</strong></div>
+            <div>Exec Status: <code>${esc(exStatus)}</code></div>
+            <div>Plan v${esc(ex.approved_plan_version ?? "-")} | Auth: ${st.project?.execution_authorized ? "Yes" : "No"}</div>
+          </div>
+          <div class="card" style="padding:12px;">
+            <div style="font-size:11px;color:var(--muted);">Module Progress</div>
+            <div>Completed: <strong>${mc.completed ?? 0}</strong> / ${mc.total ?? 0}</div>
+            <div>Pending: ${mc.pending ?? 0} | Exec: ${mc.executing ?? 0}</div>
+            <div>Review: ${mc.awaiting_review ?? 0} | Corr: ${mc.awaiting_correction ?? 0} | Blocked: ${mc.blocked ?? 0}</div>
+          </div>
+          <div class="card" style="padding:12px;">
+            <div style="font-size:11px;color:var(--muted);">Reliability &amp; Recovery</div>
+            <div>Step: ${esc(ex.current_step || "—")}</div>
+            <div>Last Event ID: ${esc(ex.last_processed_event_id ?? "—")} | Infra Retries: ${ex.infra_retry_count ?? 0}/${ex.max_infra_retries ?? 3}</div>
+            <div>Req: <code>${esc((ex.active_request_id || "").slice(0, 8) || "—")}</code> | Failure: ${esc(ex.failure_category || "None")}</div>
+          </div>`;
+        pre.textContent = JSON.stringify(st, null, 2);
+      } catch (err) {
+        pre.textContent = err.message;
+      }
+    }
+    async function runAutoAction(actionPath) {
+      const pid = $("autoProjectSelect").value;
+      const msg = $("autoActionMsg");
+      if (!pid) return;
+      msg.className = "form-msg";
+      msg.textContent = "Working...";
+      try {
+        await apiFetch(`/projects/${encodeURIComponent(pid)}/execution/${actionPath}`, { method: "POST" });
+        msg.className = "form-msg ok";
+        msg.textContent = `Action '${actionPath}' succeeded.`;
+        await loadAutonomousPage();
+      } catch (err) {
+        msg.className = "form-msg err";
+        msg.textContent = err.message;
+      }
+    }
+    $("autoProjectSelect").addEventListener("change", loadAutonomousPage);
+    $("autoRefreshBtn").addEventListener("click", loadAutonomousPage);
+    $("autoStartBtn").addEventListener("click", () => runAutoAction("start"));
+    $("autoPauseBtn").addEventListener("click", () => runAutoAction("pause"));
+    $("autoResumeBtn").addEventListener("click", () => runAutoAction("resume"));
+    $("autoRecoverBtn").addEventListener("click", () => runAutoAction("recover"));
+    $("autoStopBtn").addEventListener("click", () => {
+      if (confirm("Stop autonomous execution? Active leases will be released and unfinished modules will remain incomplete.")) {
+        runAutoAction("stop");
+      }
+    });
+    $("autoViewBlockedBtn").addEventListener("click", async () => {
+      const pid = $("autoProjectSelect").value;
+      if (pid) $("autoDetailPre").textContent = JSON.stringify(await apiFetch(`/projects/${encodeURIComponent(pid)}/execution/blocked`), null, 2);
+    });
+    $("autoViewEventsBtn").addEventListener("click", async () => {
+      const pid = $("autoProjectSelect").value;
+      if (pid) $("autoDetailPre").textContent = JSON.stringify(await apiFetch(`/projects/${encodeURIComponent(pid)}/execution/events`), null, 2);
+    });
+    $("autoViewInvariantsBtn").addEventListener("click", async () => {
+      const pid = $("autoProjectSelect").value;
+      if (pid) $("autoDetailPre").textContent = JSON.stringify(await apiFetch(`/projects/${encodeURIComponent(pid)}/invariants`), null, 2);
+    });
+    $("autoViewDiagBtn").addEventListener("click", async () => {
+      $("autoDetailPre").textContent = JSON.stringify(await apiFetch("/diagnostics"), null, 2);
+    });
+    $("autoViewReportBtn").addEventListener("click", async () => {
+      const pid = $("autoProjectSelect").value;
+      if (pid) $("autoDetailPre").textContent = JSON.stringify(await apiFetch(`/projects/${encodeURIComponent(pid)}/completion-report`), null, 2);
+    });
+
+    async function loadSchedulerPage() {
+      const grid = $("schedOverviewGrid");
+      const tbody = $("schedProjectsBody");
+      const decPre = $("schedDecisionsPre");
+      try {
+        const [st, elig, decs] = await Promise.all([
+          apiFetch("/scheduler/status"),
+          apiFetch("/scheduler/eligible-projects"),
+          apiFetch("/scheduler/decisions?limit=25"),
+        ]);
+        const sc = st.scheduler || {};
+        const cfg = st.config || {};
+        const res = st.resources || {};
+        const sys = res.system || {};
+        const work = res.workload || {};
+        const sStatus = sc.status || "stopped";
+        $("schedStartBtn").disabled = sStatus === "running" || sStatus === "throttled" || sStatus === "paused";
+        $("schedPauseBtn").disabled = sStatus !== "running" && sStatus !== "throttled";
+        $("schedResumeBtn").disabled = sStatus !== "paused";
+        $("schedStopBtn").disabled = sStatus === "stopped";
+        $("schedPolicySelect").value = cfg.policy || "round_robin";
+        $("schedMaxProjInput").value = cfg.max_concurrent_projects ?? 2;
+        $("schedMaxBridgeInput").value = cfg.max_bridge_concurrency ?? 1;
+
+        grid.innerHTML = `
+          <div class="card" style="padding:12px;">
+            <div style="font-size:11px;color:var(--muted);">Scheduler Overview</div>
+            <div>Status: <code>${esc(sStatus)}</code> | Policy: <code>${esc(cfg.policy)}</code></div>
+            <div>Active Projects: <strong>${st.active_projects}</strong> | Free Slots: ${st.available_slots}</div>
+            <div>Eligible: ${st.eligible_count}</div>
+          </div>
+          <div class="card" style="padding:12px;">
+            <div style="font-size:11px;color:var(--muted);">Resource Monitoring</div>
+            <div>CPU: ${sys.cpu_utilization_percent ?? "n/a"}% | Mem: ${sys.memory_utilization_percent ?? "n/a"}%</div>
+            <div>Avail Mem: ${sys.memory_available_mb ?? "n/a"} MB | Throttled: ${res.throttled ? "Yes" : "No"}</div>
+            <div>Active Workers: ${work.active_workers ?? 0} | Queue Depth: ${work.queue_depth ?? 0}</div>
+          </div>`;
+
+        const items = elig.eligible_projects || [];
+        tbody.innerHTML = items.length
+          ? items.map(p => `<tr>
+              <td><strong>${esc(p.name)}</strong><br><code>${esc(p.project_id.slice(0, 8))}</code></td>
+              <td><code>${esc(p.execution_status)}</code></td>
+              <td>${p.base_priority} (eff: ${p.effective_priority})</td>
+              <td><code>${esc((p.conversation_id || "—").slice(0, 12))}</code></td>
+              <td>v${p.approved_plan_version}</td>
+              <td><button type="button" class="btn-ghost" onclick="setProjPriority('${esc(p.project_id)}')">Set Priority</button></td>
+            </tr>`).join("")
+          : `<tr><td colspan="6" style="color:var(--muted);">No eligible projects.</td></tr>`;
+
+        decPre.textContent = JSON.stringify(decs.decisions || [], null, 2);
+        await loadBrowserDiagnostics();
+      } catch (err) {
+        decPre.textContent = err.message;
+      }
+    }
+    async function loadBrowserDiagnostics() {
+      const sum = $("browserDiagSummary");
+      const pre = $("browserDiagPre");
+      try {
+        const diag = await apiFetch("/browser/diagnostics");
+        const cdp = diag.cdp || {};
+        const auth = diag.auth || {};
+        const br = diag.bridge || {};
+        const installed = Boolean(diag.installed && diag.compatible);
+        const connected = Boolean(cdp.connected);
+        const authState = auth.auth_state || "browser_not_running";
+        const lastConn = cdp.last_success_at ? new Date(cdp.last_success_at * 1000).toLocaleTimeString() : "—";
+        const lastResp = br.last_response_at ? new Date(br.last_response_at * 1000).toLocaleTimeString() : "—";
+        const errMsg = (cdp.last_error && cdp.last_error.message) ? ` | Error: ${cdp.last_error.message}` : "";
+        sum.textContent = `Browser: ${diag.display_name || diag.selected_browser} (${diag.version || "n/a"}) | Installed: ${installed ? "Yes" : "No"} | Process: ${cdp.dedicated_process_running ? "Managed" : "External/Stopped"} | Conn: ${connected ? "Connected" : "Disconnected"} | Auth: ${authState} | Ext: ${diag.extension_family || "—"} | Last Conn: ${lastConn} | Last Resp: ${lastResp}${errMsg}`;
+        $("browserLaunchBtn").disabled = !installed;
+        $("browserOpenLoginBtn").disabled = !installed;
+        $("browserCheckAuthBtn").disabled = !connected;
+        $("browserReconnectBtn").disabled = !installed;
+        $("browserDisconnectBtn").disabled = !connected;
+        $("browserRunE2EBtn").disabled = !(connected && authState === "authenticated");
+        pre.textContent = JSON.stringify(diag, null, 2);
+      } catch (err) {
+        sum.textContent = err.message;
+      }
+    }
+    async function runBrowserAction(path, body = null) {
+      const sum = $("browserDiagSummary");
+      sum.textContent = `Running /browser/${path}...`;
+      try {
+        const opts = { method: "POST" };
+        if (body) {
+          opts.headers = { "Content-Type": "application/json" };
+          opts.body = JSON.stringify(body);
+        }
+        await apiFetch(`/browser/${path}`, opts);
+      } catch (err) {
+        sum.textContent = err.message;
+      }
+      await loadBrowserDiagnostics();
+    }
+    $("browserLaunchBtn").addEventListener("click", () => runBrowserAction("launch-dedicated"));
+    $("browserOpenLoginBtn").addEventListener("click", () => runBrowserAction("open-login", { url: "https://chatgpt.com" }));
+    $("browserCheckAuthBtn").addEventListener("click", () => runBrowserAction("check-auth", { target: "chatgpt.com" }));
+    $("browserReconnectBtn").addEventListener("click", () => runBrowserAction("reconnect"));
+    $("browserRunE2EBtn").addEventListener("click", () => runBrowserAction("run-e2e-test"));
+    $("browserDisconnectBtn").addEventListener("click", () => runBrowserAction("disconnect"));
+    $("browserDiagRefreshBtn").addEventListener("click", loadBrowserDiagnostics);
+    $("browserSelectDropdown").addEventListener("change", async () => {
+      await apiFetch("/browser/select", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ browser: $("browserSelectDropdown").value }),
+      });
+      await loadBrowserDiagnostics();
+    });
+    $("browserDiscoverBtn").addEventListener("click", async () => {
+      const disc = await apiFetch("/browser/discover");
+      $("browserDiagPre").textContent = JSON.stringify(disc, null, 2);
+    });
+    window.setProjPriority = async function(pid) {
+      const val = prompt("Enter new priority (1-1000):", "80");
+      if (!val) return;
+      await apiFetch(`/projects/${encodeURIComponent(pid)}/scheduling`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ priority: Number(val) }),
+      });
+      await loadSchedulerPage();
+    };
+    async function runSchedAction(path) {
+      const msg = $("schedMsg");
+      msg.className = "form-msg";
+      msg.textContent = "Working...";
+      try {
+        await apiFetch(`/scheduler/${path}`, { method: "POST" });
+        msg.className = "form-msg ok";
+        msg.textContent = `Scheduler '${path}' succeeded.`;
+        await loadSchedulerPage();
+      } catch (err) {
+        msg.className = "form-msg err";
+        msg.textContent = err.message;
+      }
+    }
+    $("schedStartBtn").addEventListener("click", () => runSchedAction("start"));
+    $("schedPauseBtn").addEventListener("click", () => runSchedAction("pause"));
+    $("schedResumeBtn").addEventListener("click", () => runSchedAction("resume"));
+    $("schedCycleBtn").addEventListener("click", () => runSchedAction("cycle"));
+    $("schedStopBtn").addEventListener("click", () => {
+      if (confirm("Stop global scheduler? Existing project executions remain persisted.")) {
+        runSchedAction("stop");
+      }
+    });
+    $("schedRefreshBtn").addEventListener("click", loadSchedulerPage);
+    $("schedSaveCfgBtn").addEventListener("click", async () => {
+      await apiFetch("/scheduler/config", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          policy: $("schedPolicySelect").value,
+          max_concurrent_projects: Number($("schedMaxProjInput").value),
+          max_bridge_concurrency: Number($("schedMaxBridgeInput").value),
+        }),
+      });
+      await loadSchedulerPage();
+    });
+
     $("refreshBtn").addEventListener("click", refreshAll);
 
     // Init

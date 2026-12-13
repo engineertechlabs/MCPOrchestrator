@@ -4,6 +4,14 @@ All notable changes to **MCPOrchestrator** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-13
+
+### Added
+- **Project Lifecycle, Planning, Context & Prompt Generation (Phases 1–3)**: Persistent projects, phases, modules, validated execution state machine, versioned plans with dependency graph & requirements traceability, context fingerprinting, and structured prompt generation.
+- **Independent Review, Autonomous Execution & Hardening (Phases 4–6)**: Evidence-based review/correction loop, SHA-256 artifact integrity, transactional outbox, invariant checks, online backup/restore, and autonomous multi-module orchestrator.
+- **Multi-Project Scheduler & Resource Manager (Phase 7)**: Persistent FIFO/round-robin/priority+aging scheduler with global/per-project/bridge concurrency limits, lease fencing, and Global Scheduler dashboard.
+- **Cross-Browser Integration & Interactive Auth (Phases 8–11)**: `BraveCDPConnector` with OS-assigned ephemeral CDP port discovery (`--remote-debugging-port=0`), `BrowserManager` + `BrowserDiscovery` + `BrowserProfileManager`, `ChromiumCDPAdapter` (Brave, Chrome, Edge, Opera, Chromium), `FirefoxWebDriverAdapter` (`geckodriver`), 6-state target authentication detection, `Open Login` / `Check Authentication` / `Run E2E Test` dashboard controls, and local-first storage/backup diagnostics.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

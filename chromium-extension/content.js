@@ -29,6 +29,7 @@
     validateQueueMessage,
     createBridgeStateMachine,
     shouldReleaseLeaseOnFailure,
+    validateConversationMatch,
   } = utils;
 
   const POLL_INTERVAL_MS = 3000;
@@ -900,6 +901,14 @@
         throw new Error(validation.error);
       }
 
+      const convCheck = validateConversationMatch(message.conversation_id, window.location.href);
+      if (!convCheck.ok) {
+        warn("Same-conversation check failed.", convCheck.error);
+        nextPollAllowedAt = Date.now() + 15000;
+        await releaseLease(message, `[conversation_mismatch] ${convCheck.error}`);
+        return;
+      }
+
       activeMessage = message;
       machine.setMessage(message);
 
@@ -976,6 +985,8 @@
             kind: message.kind,
             lease_token: message.lease_token,
             response: assistantResponse,
+            conversation_id: convCheck.conversationId || undefined,
+            conversation_url: window.location.href,
           },
         });
         forwardedMessageIds.add(message.message_id);

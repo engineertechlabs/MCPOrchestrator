@@ -1,0 +1,14 @@
+browser:
+  provider: brave
+  connection_mode: existing_instance
+  auto_discover: true
+  user_data_dir: null
+  devtools_active_port_file: null
+  host: 127.0.0.1
+  reconnect:
+    enabled: true
+    max_attempts: 3
+    backoff_seconds: 2
+  security:
+    expose_remote: false
+    log_sensitive_data: false

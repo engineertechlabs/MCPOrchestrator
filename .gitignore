@@ -9,3 +9,5 @@ node_modules/
 backend/*.sqlite3*
 *.bak
 tmp/
+build/
+dist/

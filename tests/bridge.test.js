@@ -414,3 +414,15 @@ test("detectSiteAdapter resolves ChatGPT, Claude, and Gemini hosts and returns n
   assert.equal(adaptersLib.detectSiteAdapter("gemini.google.com")?.id, "gemini");
   assert.equal(adaptersLib.detectSiteAdapter("example.com"), null);
 });
+
+test("extractConversationId and validateConversationMatch enforce same-conversation binding", () => {
+  assert.equal(utils.extractConversationId("https://chatgpt.com/c/6789-abcd"), "6789-abcd");
+  assert.equal(utils.extractConversationId("https://chatgpt.com/g/g-123/c/conv-99"), "conv-99");
+  assert.equal(utils.extractConversationId("https://claude.ai/chat/cl-42"), "cl-42");
+  assert.equal(utils.extractConversationId("https://chatgpt.com/"), null);
+
+  assert.equal(utils.validateConversationMatch("6789-abcd", "https://chatgpt.com/c/6789-abcd").ok, true);
+  assert.equal(utils.validateConversationMatch("6789-abcd", "https://chatgpt.com/c/other-conv").ok, false);
+  assert.equal(utils.validateConversationMatch("6789-abcd", "https://chatgpt.com/").ok, false);
+  assert.equal(utils.validateConversationMatch(null, "https://chatgpt.com/c/6789-abcd").conversationId, "6789-abcd");
+});

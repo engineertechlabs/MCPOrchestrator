@@ -1,0 +1,8 @@
+# MCPOrchestrator 2.0 — Known Limitations
+
+1. **Edge & Opera Not Installed in Current Environment**: `ChromiumCDPAdapter` supports Microsoft Edge and Opera, but neither browser binary is installed on this host (`NOT_INSTALLED`), so live execution on Edge and Opera remains unverified.
+2. **Firefox Existing-Session Attach Unsupported**: `FirefoxWebDriverAdapter` uses `geckodriver`/WebDriver with an isolated dedicated profile (`dedicated_profile` mode); attaching to an already-running normal Firefox GUI session is explicitly unsupported (`FIREFOX_ATTACH_UNSUPPORTED`).
+3. **Interactive Authorization on Brave `Default` Profile (`9222`)**: Connecting in `existing_instance` mode to the user's normal Brave profile requires clicking **Allow** on Brave's in-browser remote-debugging prompt; `dedicated_profile` mode (`127.0.0.1:9223`) avoids this prompt.
+4. **Live ChatGPT Web E2E Scope**: Logged-in ChatGPT Web E2E is `PASS` on Brave via the extension bridge (`task_id: 94bf87d3-4bd1-4ca7-afed-8446392dd317`). On Chrome, Chromium, and Firefox isolated dedicated profiles, ChatGPT Web E2E is `BLOCKED` by interactive user login / Cloudflare challenge (`__cf_chl_rt_tk`) until a user completes login interactively in each dedicated profile.
+5. **Single-Browser-Bridge Sequentiality & SQLite**: `max_bridge_concurrency=1` and per-conversation exclusivity prevent cross-project response contamination; SQLite WAL serializes single-node writes.
+6. **Online Web AI Dependency**: Local orchestration, scheduling, backup, and diagnostics work offline, while Web AI generation/review requires an online browser session.

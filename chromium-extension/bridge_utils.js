@@ -593,6 +593,45 @@
     return null;
   }
 
+  function extractConversationId(url) {
+    if (typeof url !== "string" || !url.trim()) return null;
+    try {
+      const parsed = new URL(url);
+      const path = parsed.pathname || "";
+      const chatgptMatch = path.match(/\/c\/([a-zA-Z0-9_-]+)/);
+      if (chatgptMatch) return chatgptMatch[1];
+      const claudeMatch = path.match(/\/chat\/([a-zA-Z0-9_-]+)/);
+      if (claudeMatch) return claudeMatch[1];
+      const geminiMatch = path.match(/\/app\/([a-zA-Z0-9_-]+)/);
+      if (geminiMatch) return geminiMatch[1];
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function validateConversationMatch(expectedConversationId, currentUrl) {
+    const actual = extractConversationId(currentUrl);
+    if (!expectedConversationId) {
+      return { ok: true, conversationId: actual, error: null };
+    }
+    if (!actual) {
+      return {
+        ok: false,
+        conversationId: null,
+        error: `Expected conversation '${expectedConversationId}', but active tab has no identifiable conversation.`,
+      };
+    }
+    if (actual !== expectedConversationId) {
+      return {
+        ok: false,
+        conversationId: actual,
+        error: `Conversation mismatch: expected '${expectedConversationId}', active tab is '${actual}'.`,
+      };
+    }
+    return { ok: true, conversationId: actual, error: null };
+  }
+
   const exported = {
     EXTENSION_VERSION,
     BRIDGE_STATES,
@@ -615,6 +654,8 @@
     validateQueueMessage,
     createBridgeStateMachine,
     shouldReleaseLeaseOnFailure,
+    extractConversationId,
+    validateConversationMatch,
   };
 
   globalThis.MCPOrchBridgeUtils = exported;
